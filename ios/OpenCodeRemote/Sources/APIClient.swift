@@ -179,11 +179,12 @@ actor APIClient {
         return String(data: data, encoding: .utf8) ?? "（非 UTF-8 文本文件，无法预览）"
     }
 
-    // MARK: SSE 流地址
+    // MARK: SSE 流地址（静态，主线程可直接调用）
 
-    var eventURL: URL {
-        var comps = URLComponents(url: baseURL.appendingPathComponent("api/event"), resolvingAgainstBaseURL: false)!
-        comps.queryItems = [URLQueryItem(name: "token", value: token)] // SSE 用查询参数备用鉴权
+    static func eventURL(host: String, port: Int, token: String) -> URL {
+        let base = URL(string: "http://\(host):\(port)")!
+        var comps = URLComponents(url: base.appendingPathComponent("api/event"), resolvingAgainstBaseURL: false)!
+        comps.queryItems = [URLQueryItem(name: "token", value: token)]
         return comps.url!
     }
 }
