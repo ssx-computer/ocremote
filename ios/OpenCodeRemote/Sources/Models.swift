@@ -64,7 +64,7 @@ struct OCModel: Codable, Identifiable, Equatable {
     let providerID: String?
     let name: String?
     let type: String?
-    struct Capabilities: Codable {
+    struct Capabilities: Codable, Equatable {
         let tools: Bool?
     }
     let capabilities: Capabilities?
@@ -129,7 +129,7 @@ struct ContentPart: Codable, Equatable {
     let state: ToolState?
 }
 
-struct StructuredError: Codable {
+struct StructuredError: Codable, Equatable {
     let type: String?
     let message: String?
 }
