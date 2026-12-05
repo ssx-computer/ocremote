@@ -10,7 +10,7 @@ on:
 
 jobs:
   build-ipa:
-    runs-on: macos-14 # 自带 Xcode 15+ / iOS 17 SDK
+    runs-on: macos-latest # 自带最新 Xcode / iOS SDK
 
     steps:
       - name: Checkout
