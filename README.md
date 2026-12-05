@@ -1,0 +1,157 @@
+# OpenCode Remote — 用手机遥控电脑上的 opencode
+
+一套「Go 桥接服务器 + 原生 iOS App」：
+
+```
+┌──────────┐   Wi-Fi / Tailscale   ┌──────────────┐   127.0.0.1    ┌────────────────┐
+│  iPhone  │ ────────────────────▶ │ ocbridge(Go) │ ─────────────▶ │ opencode serve │
+│ SwiftUI  │   HTTP + SSE + Token  │   端口 8790   │  反向代理+认证 │    端口 4096    │
+└──────────┘                       └──────────────┘                └────────────────┘
+```
+
+- **ocbridge**（Go，跑在 PC 上）：自动拉起 `opencode serve` 并读取其随机密码，向局域网安全地暴露 API；mDNS 广播供手机自动发现；6 位配对码 + 长期 Token（保存在 `~/.ocbridge.json`，重启不变）。
+- **iOS App**（SwiftUI 原生）：会话聊天（流式输出、中断、切模型/Agent）、权限审批弹窗、PC 文件浏览与源码阅读。
+
+已针对 **opencode v2.4.3 实测调通**（会话/消息/SSE 流式/模型切换/文件读取/权限格式全部验证过）。
+
+---
+
+## 〇、要 IPA 安装包？两条路（都能产出真 IPA）
+
+> IPA 只能在 macOS + Xcode 上编译、签名生成，Windows 上无法产出。但不要求你有 Mac：
+
+### 路线 A：GitHub Actions 云端编译（无需 Mac，推荐）
+
+1. 把本项目 `ocremote/` **文件夹里的内容**（不是文件夹本身）上传到一个新的 GitHub 仓库（`公开仓库`免费额度充足）；
+2. 进入仓库 → **Actions** 标签页 → 左侧找到 **Build OpenCode Remote IPA** → 右侧 **Run workflow** → 绿色按钮；
+3. 等待约 3–8 分钟，构建完成后在本次运行页面最下方 **Artifacts** 处下载 `OpenCodeRemote-IPA`（zip 包，解开就是 `.ipa`）。
+
+工程里已配好：`.github/workflows/build-ipa.yml` + `ios/ExportOptions.plist` + 共享 scheme，云端 Mac 会自动归档并导出 ad-hoc 签名 IPA。
+
+### 路线 B：自己有 Mac
+
+```bash
+cd ios && chmod +x build-ipa.sh && ./build-ipa.sh
+```
+生成的 IPA 在 `ios/build/export/OpenCodeRemote.ipa`。
+
+### 把 IPA 装到手机
+
+- **Xcode**（路线 B）：Window → Devices and Simulators → 选中你的 iPhone → 点 + 添加 IPA；或 Xcode 直接 ⌘R 真机运行；
+- **无 Xcode**：用 [AltStore](https://altstore.io) / [Sideloadly](https://sideloadly.io) 侧载（免费 Apple ID 即可；ad-hoc/个人签名 **7 天有效**，到期重签或重新下载安装）；
+- **长期分发**：需要付费 Apple Developer 账号（$99/年）做 TestFlight 或 App Store 分发。
+
+> ⚠️ 手机首次安装需在「设置 → 通用 → VPN与设备管理」中信任开发者证书。
+
+---
+
+## 一、PC 端：编译并运行 ocbridge
+
+### Windows
+
+需要 Go 1.21+：
+
+```bat
+cd ocremote\bridge
+go build -ldflags "-s -w" -o ocbridge.exe .
+ocbridge.exe
+```
+
+### macOS / Linux
+
+```bash
+cd ocremote/bridge
+go build -ldflags "-s -w" -o ocbridge .
+./ocbridge
+```
+
+启动后终端会显示：
+
+```
+✔ opencode v2.4.3 已就绪 (127.0.0.1:4096, 工作目录 ...)
+──────────────────────────────────────────────
+  ocbridge v1.0.0  —  opencode 远程遥控桥
+──────────────────────────────────────────────
+  本机局域网地址:
+    http://192.168.x.x:8790
+  ────────────────────────────────────────
+  配对码:  687061   (有效期 15m)
+```
+
+### 常用参数
+
+| 参数 | 说明 | 默认 |
+|---|---|---|
+| `-port` | 桥接监听端口 | 8790 |
+| `-dir` | opencode 工作目录（即手机上会话的项目目录） | 当前目录 |
+| `-oc-port` | opencode serve 端口 | 4096 |
+| `-no-launch` | 不自动启动 opencode（要求已手动运行） | false |
+| `-opencode` | opencode 可执行文件路径 | PATH 中的 `opencode` |
+| `-token` | 固定 Token | 自动生成并持久化 |
+| `-no-mdns` | 关闭 mDNS 广播 | false |
+| `-pair-ttl` | 配对码有效期 | 15m |
+
+> opencode serve 始终只绑定 127.0.0.1，对外只有一个带 Token 鉴权的 ocbridge 端口。opencode 掉线会自动重启（每 5s 健康检查）。
+
+## 二、手机端：编译 iOS App（需要 Mac + Xcode 15+）
+
+1. 把 `ocremote/ios` 整个文件夹拷到 Mac；
+2. 双击 `OpenCodeRemote.xcodeproj` 打开（若打开失败：新建一个同名为 `OpenCodeRemote` 的 iOS App 项目，把 `OpenCodeRemote/Sources` 里的 Swift 文件拖进去，并把 `OpenCodeRemote/Resources/Info.plist` 设为 Info.plist 即可）；
+3. 在 Signing & Capabilities 里选你自己的 Apple ID / Team；
+4. iPhone 连接 Mac，选真机后 ⌘R 运行（免费个人证书即可，7 天有效期）。
+
+> App 最低要求 iOS 17。想要 TestFlight 长期分发则需要付费开发者账号。
+
+## 三、连接
+
+1. 手机和电脑连同一 Wi-Fi（或都装 [Tailscale](https://tailscale.com)，用虚拟 IP 连接——出门在外也能用）；
+2. 打开 App → 「发现的电脑」里会自动出现你的电脑（mDNS），点它；或选「手动输入地址」；
+3. 输入电脑终端上的 6 位配对码 → 配对成功，Token 存入 iOS 钥匙串，以后自动重连。
+
+## 四、App 功能
+
+- **会话**：列表、新建、删除；进入会话发消息，opencode 的回复**逐字流式**显示；工具调用折叠卡片（输入/输出 JSON）；思考过程折叠；执行中可一键中断；可切换模型（搜索）与 Agent（build/plan/general）。
+- **文件**：浏览 PC 上 opencode 工作目录的文件树，点开任意文本/源码文件阅读（等宽字体 + 行号，支持滚动）。阅读 opencode 源码就是打开它的安装目录。
+- **权限**：opencode 要执行危险操作时，手机上弹出「允许 / 总是允许 / 拒绝」。
+- **设置**：查看电脑信息、连接状态、解除配对。
+
+## 五、安全模型
+
+- opencode API 不直接暴露公网，仅 127.0.0.1；
+- ocbridge 是唯一入口：`Authorization: Bearer <64位Token>`（或 `?token=`，SSE 用）；
+- 配对码 6 位、15 分钟有效、最多错 5 次、一次性换取 Token；
+- Token 存手机钥匙串，不落明文。
+- 提醒：局域网 HTTP 是明文传输，家庭网可信；跨公网请走 Tailscale（加密隧道）。
+
+## 六、目录结构
+
+```
+ocremote/
+├── bridge/            # Go 桥接服务器
+│   ├── main.go        # 入口、启动横幅
+│   ├── server.go      # HTTP 路由、Token 鉴权、配对
+│   ├── proxy.go       # 反向代理 + SSE 透传（FlushInterval=-1）
+│   ├── opencode.go    # opencode 进程管理、密码抓取、健康检查
+│   ├── pair.go        # 配对码
+│   ├── mdns.go        # _ocbridge._tcp 广播
+│   └── hide_*.go      # Windows 后台启动子进程
+└── ios/
+    ├── OpenCodeRemote.xcodeproj/
+    └── OpenCodeRemote/
+        ├── Sources/   # 14 个 Swift 文件（模型/网络/SSE/发现/各视图）
+        └── Resources/Info.plist
+```
+
+## 常见问题
+
+**Q: 默认模型 403（如 "not available in your region"）？**
+那是 openrouter 侧的模型限制。在会话里点 ⚙ →「切换模型」换一个你已配置的 provider 模型（如 amd 的 DeepSeek）。
+
+**Q: 手机上 SSE 断开？**
+App 会自动指数退避重连（1s→2s→…→10s）。若长时间断开，检查电脑防火墙是否放行 8790 端口。
+
+**Q: 找不到 opencode？**
+`opencode serve` 由 ocbridge 自动启动；若 opencode 装在自定义位置，用 `-opencode <路径>` 指定。
+
+**Q: 想换项目目录？**
+`ocbridge -dir C:\path\to\project` 后重新连接，新会话就在该项目里运行。

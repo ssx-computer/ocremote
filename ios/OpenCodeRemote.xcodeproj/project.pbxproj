@@ -1,0 +1,298 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	objectVersion = 56;
+	classes = {
+	};
+	objects = {
+
+/* Begin PBXBuildFile section */
+		C0000000000000000000001 /* OpenCodeRemoteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000001 /* OpenCodeRemoteApp.swift */; };
+		C0000000000000000000002 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000002 /* Models.swift */; };
+		C0000000000000000000003 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000003 /* APIClient.swift */; };
+		C0000000000000000000004 /* SSEClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000004 /* SSEClient.swift */; };
+		C0000000000000000000005 /* ServerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000005 /* ServerStore.swift */; };
+		C0000000000000000000006 /* Bonjour.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000006 /* Bonjour.swift */; };
+		C0000000000000000000007 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000007 /* AppState.swift */; };
+		C0000000000000000000008 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000008 /* ConnectView.swift */; };
+		C0000000000000000000009 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000009 /* MainTabView.swift */; };
+		C000000000000000000000A /* SessionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B000000000000000000000A /* SessionsView.swift */; };
+		C000000000000000000000B /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B000000000000000000000B /* ChatView.swift */; };
+		C000000000000000000000C /* MessageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B000000000000000000000C /* MessageViews.swift */; };
+		C000000000000000000000D /* FilesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B000000000000000000000D /* FilesView.swift */; };
+		C000000000000000000000E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B000000000000000000000E /* SettingsView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		B0000000000000000000001 /* OpenCodeRemoteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenCodeRemoteApp.swift; sourceTree = "<group>"; };
+		B0000000000000000000002 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		B0000000000000000000003 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		B0000000000000000000004 /* SSEClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSEClient.swift; sourceTree = "<group>"; };
+		B0000000000000000000005 /* ServerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerStore.swift; sourceTree = "<group>"; };
+		B0000000000000000000006 /* Bonjour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bonjour.swift; sourceTree = "<group>"; };
+		B0000000000000000000007 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		B0000000000000000000008 /* ConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
+		B0000000000000000000009 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
+		B000000000000000000000A /* SessionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionsView.swift; sourceTree = "<group>"; };
+		B000000000000000000000B /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		B000000000000000000000C /* MessageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageViews.swift; sourceTree = "<group>"; };
+		B000000000000000000000D /* FilesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilesView.swift; sourceTree = "<group>"; };
+		B000000000000000000000E /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		A100000000000000000001F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1000000000000000000011 /* OpenCodeRemote.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenCodeRemote.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		A1000000000000000000006 /* ... */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000007 /* OpenCodeRemote */,
+				A1000000000000000000010 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A1000000000000000000007 /* OpenCodeRemote */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000008 /* Sources */,
+				A1000000000000000000009 /* Resources */,
+			);
+			path = OpenCodeRemote;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000008 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				B0000000000000000000001 /* OpenCodeRemoteApp.swift */,
+				B0000000000000000000007 /* AppState.swift */,
+				B0000000000000000000003 /* APIClient.swift */,
+				B0000000000000000000006 /* Bonjour.swift */,
+				B0000000000000000000008 /* ConnectView.swift */,
+				B000000000000000000000B /* ChatView.swift */,
+				B000000000000000000000D /* FilesView.swift */,
+				B0000000000000000000002 /* Models.swift */,
+				B000000000000000000000C /* MessageViews.swift */,
+				B0000000000000000000009 /* MainTabView.swift */,
+				B000000000000000000000A /* SessionsView.swift */,
+				B0000000000000000000004 /* SSEClient.swift */,
+				B0000000000000000000005 /* ServerStore.swift */,
+				B000000000000000000000E /* SettingsView.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000009 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				A100000000000000000001F /* Info.plist */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000010 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000011 /* OpenCodeRemote.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A1000000000000000000002 /* OpenCodeRemote */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1000000000000000000003 /* Build configuration list for PBXNativeTarget "OpenCodeRemote" */;
+			buildPhases = (
+				A1000000000000000000005 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OpenCodeRemote;
+			productName = OpenCodeRemote;
+			productReference = A1000000000000000000011 /* OpenCodeRemote.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A1000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					A1000000000000000000002 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = A1000000000000000000004 /* Build configuration list for PBXProject "OpenCodeRemote" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"",
+				"zh-Hans",
+				en,
+				Base,
+			);
+			mainGroup = A1000000000000000000006;
+			productRefGroup = A1000000000000000000010 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A1000000000000000000002 /* OpenCodeRemote */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A1000000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0000000000000000000001 /* OpenCodeRemoteApp.swift in Sources */,
+				C0000000000000000000002 /* Models.swift in Sources */,
+				C0000000000000000000003 /* APIClient.swift in Sources */,
+				C0000000000000000000004 /* SSEClient.swift in Sources */,
+				C0000000000000000000005 /* ServerStore.swift in Sources */,
+				C0000000000000000000006 /* Bonjour.swift in Sources */,
+				C0000000000000000000007 /* AppState.swift in Sources */,
+				C0000000000000000000008 /* ConnectView.swift in Sources */,
+				C0000000000000000000009 /* MainTabView.swift in Sources */,
+				C000000000000000000000A /* SessionsView.swift in Sources */,
+				C000000000000000000000B /* ChatView.swift in Sources */,
+				C000000000000000000000C /* MessageViews.swift in Sources */,
+				C000000000000000000000D /* FilesView.swift in Sources */,
+				C000000000000000000000E /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A1000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		A1000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A1000000000000000000014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = OpenCodeRemote/Resources/Info.plist;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = cn.ocremote.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A1000000000000000000015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = OpenCodeRemote/Resources/Info.plist;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = cn.ocremote.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A1000000000000000000004 /* Build configuration list for PBXProject "OpenCodeRemote" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1000000000000000000012 /* Debug */,
+				A1000000000000000000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1000000000000000000003 /* Build configuration list for PBXNativeTarget "OpenCodeRemote" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1000000000000000000014 /* Debug */,
+				A1000000000000000000015 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A1000000000000000000001 /* Project object */;
+}

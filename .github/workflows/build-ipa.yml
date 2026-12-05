@@ -1,0 +1,69 @@
+name: Build OpenCode Remote IPA
+
+# 在云端 macOS 上编译并导出 ad-hoc 签名的 IPA。
+# 上传到 GitHub 仓库后：Actions 标签页 → 选本工作流 → Run workflow → 完成后下载 IPA artifact。
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build-ipa:
+    runs-on: macos-14 # 自带 Xcode 15+ / iOS 17 SDK
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 定位 iOS 工程目录
+        id: locate
+        run: |
+          if [ -f "$GITHUB_WORKSPACE/ios/OpenCodeRemote.xcodeproj/project.pbxproj" ]; then
+            echo "dir=$GITHUB_WORKSPACE/ios" >> "$GITHUB_OUTPUT"
+          elif [ -f "$GITHUB_WORKSPACE/ocremote/ios/OpenCodeRemote.xcodeproj/project.pbxproj" ]; then
+            echo "dir=$GITHUB_WORKSPACE/ocremote/ios" >> "$GITHUB_OUTPUT"
+          else
+            echo "未找到 OpenCodeRemote.xcodeproj" && exit 1
+          fi
+
+      - name: 显示 Xcode 版本
+        run: xcodebuild -version
+
+      - name: 归档（ad-hoc 签名，无需开发者账号）
+        run: |
+          cd "${{ steps.locate.outputs.dir }}"
+          mkdir -p build
+          xcodebuild \
+            -project OpenCodeRemote.xcodeproj \
+            -scheme OpenCodeRemote \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/OpenCodeRemote.xcarchive" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM="" \
+            clean archive
+
+      - name: 导出 IPA
+        run: |
+          cd "${{ steps.locate.outputs.dir }}"
+          xcodebuild -exportArchive \
+            -archivePath "$PWD/build/OpenCodeRemote.xcarchive" \
+            -exportPath "$PWD/build/export" \
+            -exportOptionsPlist ExportOptions.plist
+
+      - name: 校验 IPA
+        run: |
+          IPA=$(find "${{ steps.locate.outputs.dir }}/build/export" -name '*.ipa' | head -1)
+          test -f "$IPA" || { echo "未生成 IPA"; exit 1; }
+          unzip -l "$IPA" | grep -q 'Payload/OpenCodeRemote.app' || { echo "IPA 结构异常"; exit 1; }
+          echo "IPA 大小: $(du -h "$IPA" | cut -f1)"
+
+      - name: 上传 IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenCodeRemote-IPA
+          path: ${{ steps.locate.outputs.dir }}/build/export/*.ipa
+          retention-days: 90

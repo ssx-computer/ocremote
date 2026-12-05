@@ -1,0 +1,199 @@
+import Foundation
+
+// MARK: - REST 客户端（手机 → ocbridge → opencode）
+
+actor APIClient {
+    let baseURL: URL
+    let token: String
+    private let session: URLSession
+
+    init(host: String, port: Int, token: String) {
+        self.baseURL = URL(string: "http://\(host):\(port)")!
+        self.token = token
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForRequest = 30
+        cfg.timeoutIntervalForResource = 300
+        self.session = URLSession(configuration: cfg)
+    }
+
+    // MARK: 基础请求
+
+    private func buildRequest(_ method: String, _ path: String, query: [URLQueryItem] = []) -> URLRequest {
+        var comps = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        if !query.isEmpty {
+            comps.queryItems = comps.queryItems ?? []
+            comps.queryItems!.append(contentsOf: query)
+        }
+        var req = URLRequest(url: comps.url!)
+        req.httpMethod = method
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        return req
+    }
+
+    private func run<T: Decodable>(_ method: String, _ path: String, query: [URLQueryItem] = [], body: Data? = nil) async throws -> T {
+        var req = buildRequest(method, path, query: query)
+        if let body {
+            req.httpBody = body
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        let (data, resp) = try await session.data(for: req)
+        try check(resp, data)
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func runVoid(_ method: String, _ path: String, body: Data? = nil) async throws {
+        var req = buildRequest(method, path)
+        if let body {
+            req.httpBody = body
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        let (data, resp) = try await session.data(for: req)
+        try check(resp, data)
+    }
+
+    private func check(_ resp: URLResponse, _ data: Data) throws {
+        guard let http = resp as? HTTPURLResponse else { return }
+        guard (200..<300).contains(http.statusCode) else {
+            if let s = String(data: data, encoding: .utf8),
+               let obj = try? JSONSerialization.jsonObject(with: .init(s.utf8)) as? [String: Any],
+               let msg = obj["message"] as? String {
+                throw APIError.server(status: http.statusCode, message: msg)
+            }
+            throw APIError.server(status: http.statusCode, message: String(data: data.prefix(200), encoding: .utf8) ?? "未知错误")
+        }
+    }
+
+    // MARK: 静态辅助（配对阶段，无需 token）
+
+    static func manifest(host: String, port: Int) async throws -> BridgeManifest {
+        let url = URL(string: "http://\(host):\(port)/manifest")!
+        let (data, resp) = try await URLSession.shared.data(from: url)
+        guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
+            throw APIError.server(status: (resp as? HTTPURLResponse)?.statusCode ?? 0, message: "不是 ocbridge 服务器")
+        }
+        return try JSONDecoder().decode(BridgeManifest.self, from: data)
+    }
+
+    static func pair(host: String, port: Int, code: String, deviceName: String) async throws -> PairResponse {
+        let url = URL(string: "http://\(host):\(port)/pair")!
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONEncoder().encode(["code": code, "name": deviceName])
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
+            if let s = String(data: data, encoding: .utf8),
+               let obj = try? JSONSerialization.jsonObject(with: .init(s.utf8)) as? [String: Any],
+               let msg = obj["message"] as? String {
+                throw APIError.server(status: (resp as? HTTPURLResponse)?.statusCode ?? 0, message: msg)
+            }
+            throw APIError.server(status: 0, message: "连接失败")
+        }
+        return try JSONDecoder().decode(PairResponse.self, from: data)
+    }
+
+    // MARK: 业务端点
+
+    func whoami() async throws -> WhoamiResponse { try await run("GET", "whoami") }
+
+    func listSessions() async throws -> [OCSession] {
+        let r: SessionListResponse = try await run("GET", "api/session")
+        return r.data
+    }
+
+    func createSession(title: String? = nil) async throws -> OCSession {
+        var body: [String: Any] = [:]
+        if let title { body["title"] = title }
+        let r: SessionResponse = try await run("POST", "api/session", body: try JSONSerialization.data(withJSONObject: body))
+        return r.data
+    }
+
+    func deleteSession(_ id: String) async throws { try await runVoid("DELETE", "api/session/\(id)") }
+
+    func messages(sessionID: String) async throws -> [OCMessage] {
+        let r: MessageListResponse = try await run("GET", "api/session/\(sessionID)/message")
+        return r.data.reversed() // API 返回最新在前，聊天需要时间正序
+    }
+
+    func prompt(sessionID: String, text: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["text": text])
+        let _: PromptResponse = try await run("POST", "api/session/\(sessionID)/prompt", body: body)
+    }
+
+    func interrupt(sessionID: String) async throws {
+        try await runVoid("POST", "api/session/\(sessionID)/interrupt")
+    }
+
+    func setModel(sessionID: String, model: OCModel) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["model": ["id": model.modelID ?? model.id, "providerID": model.providerID ?? ""]])
+        try await runVoid("POST", "api/session/\(sessionID)/model", body: body)
+    }
+
+    func setAgent(sessionID: String, agentID: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["agentID": agentID])
+        try await runVoid("POST", "api/session/\(sessionID)/agent", body: body)
+    }
+
+    func models(directory: String) async throws -> [OCModel] {
+        let r: ModelListResponse = try await run("GET", "api/model", query: [URLQueryItem(name: "location[directory]", value: directory)])
+        return r.data.filter { $0.isChat }
+    }
+
+    func agent(_ id: String) async throws -> OCAgent? {
+        let r: AgentResponse = try await run("GET", "api/agent/\(id)")
+        return r.data
+    }
+
+    // MARK: 权限
+
+    func permissionRequests() async throws -> [PermissionRequest] {
+        let r: PermissionListResponse = try await run("GET", "api/permission/request")
+        return r.data
+    }
+
+    func replyPermission(sessionID: String, requestID: String, decision: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["decision": decision])
+        try await runVoid("POST", "api/session/\(sessionID)/permission/\(requestID)/reply", body: body)
+    }
+
+    // MARK: 文件系统
+
+    func listDir(path: String) async throws -> [FSItem] {
+        let r: FSListResponse = try await run("GET", "api/fs/list", query: [URLQueryItem(name: "path", value: path)])
+        return r.data
+    }
+
+    func readTextFile(absPath: String) async throws -> String {
+        // /api/fs/read/<绝对路径>：路径整体放进 URL path（保留 /，其余百分号编码）。
+        // 注意不能用 appendingPathComponent（会把已编码的 % 再转义），直接拼字符串。
+        let encoded = absPath.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "/").union(.alphanumerics)) ?? absPath
+        guard let url = URL(string: baseURL.absoluteString + "/api/fs/read/" + encoded) else {
+            throw APIError.server(status: 0, message: "非法路径")
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "GET"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.timeoutInterval = 60
+        let (data, resp) = try await session.data(for: req)
+        try check(resp, data)
+        return String(data: data, encoding: .utf8) ?? "（非 UTF-8 文本文件，无法预览）"
+    }
+
+    // MARK: SSE 流地址
+
+    var eventURL: URL {
+        var comps = URLComponents(url: baseURL.appendingPathComponent("api/event"), resolvingAgainstBaseURL: false)!
+        comps.queryItems = [URLQueryItem(name: "token", value: token)] // SSE 用查询参数备用鉴权
+        return comps.url!
+    }
+}
+
+enum APIError: LocalizedError {
+    case server(status: Int, message: String)
+
+    var errorDescription: String? {
+        switch self {
+        case .server(let s, let m): return "错误 \(s): \(m)"
+        }
+    }
+}

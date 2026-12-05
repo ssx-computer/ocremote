@@ -1,0 +1,18 @@
+# Go 构建产物
+bridge/ocbridge
+bridge/ocbridge.exe
+bin/
+*.exe
+
+# Xcode 构建产物
+ios/build/
+*.xcarchive
+*.ipa
+*.xcuserstate
+xcuserdata/
+
+# 系统/编辑器
+.DS_Store
+*.swp
+.idea/
+.vscode/
