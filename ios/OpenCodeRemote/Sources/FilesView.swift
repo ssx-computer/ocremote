@@ -180,7 +180,6 @@ struct FileViewerView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Toggle("行号", isOn: $showLineNumbers)
-                    .toggleStyle(.checkbox)
             }
         }
         .task { load() }
