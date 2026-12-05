@@ -179,7 +179,7 @@ struct ToolPartView: View {
                     Image(systemName: statusIcon.0)
                         .foregroundStyle(statusIcon.1)
                         .font(.subheadline)
-                        .symbolEffect(.rotate, isActive: part.state?.status == "running" || part.state?.status == "streaming")
+                        .symbolEffect(.pulse, isActive: part.state?.status == "running" || part.state?.status == "streaming")
                     Text(part.name ?? part.id ?? "工具")
                         .font(.subheadline.monospaced().weight(.medium))
                         .lineLimit(1)
