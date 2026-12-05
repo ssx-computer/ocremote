@@ -130,7 +130,7 @@ struct ChatView: View {
             // v2.4.3 的 /api/agent 列表可能为空（内置 agent），逐个探测常见内置 agent
             var result: [OCAgent] = []
             for id in ["build", "plan", "general"] {
-                if let a = try? await api.agent(id), let a {
+                if let a = try? await api.agent(id) {
                     result.append(a)
                 }
             }
