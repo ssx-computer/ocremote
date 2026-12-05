@@ -82,8 +82,10 @@ final class AppState: ObservableObject {
 
     private func startSSE(client: APIClient) {
         sse?.stop()
-        let client = SSEClient(url: client.eventURL)
-        client.onConnected = { [weak self] in
+        guard let config = serverConfig else { return }
+        let streamURL = APIClient.eventURL(host: config.host, port: config.port, token: client.token)
+        let stream = SSEClient(url: streamURL)
+        stream.onConnected = { [weak self] in
             Task { @MainActor in
                 if self?.connectionState != .connected {
                     self?.connectionState = .connected
@@ -92,20 +94,20 @@ final class AppState: ObservableObject {
                 }
             }
         }
-        client.onDisconnected = { [weak self] in
+        stream.onDisconnected = { [weak self] in
             Task { @MainActor in
                 if self?.connectionState == .connected {
                     self?.connectionState = .disconnected
                 }
             }
         }
-        client.onEvent = { [weak self] event in
+        stream.onEvent = { [weak self] event in
             Task { @MainActor in
                 self?.handle(event: event)
             }
         }
-        client.start()
-        sse = client
+        stream.start()
+        sse = stream
 
         // 权限轮询（SSE 没有可靠权限事件时兜底）
         pollTimer?.invalidate()
@@ -144,7 +146,7 @@ final class AppState: ObservableObject {
         case "session.execution.succeeded", "session.execution.failed", "session.execution.interrupted":
             busySessions.remove(sid)
             refreshMessages(sessionID: sid)
-            refreshSessions(fireAndForget: true)
+            Task { await self.refreshSessions(fireAndForget: true) }
 
         default:
             break
