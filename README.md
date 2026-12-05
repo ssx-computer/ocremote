@@ -16,7 +16,14 @@
 
 ---
 
-## 〇、要 IPA 安装包？两条路（都能产出真 IPA）
+## 〇、IPA 已编译完成 ✅
+
+`ipa-download/OpenCodeRemote.ipa` 就是编译好的安装包（ad-hoc 签名，274 KB）。
+也可从 GitHub Actions 下载：<https://github.com/ssx-computer/ocremote/actions/runs/47536824938>
+
+安装：AltStore / Sideloadly 侧载（免费 Apple ID 即可）；ad-hoc 签名有效期 7 天，到期重签或重新下载安装。首次安装需在 iPhone「设置 → 通用 → VPN与设备管理」中信任证书。
+
+### 想要自己重新生成？两条路
 
 > IPA 只能在 macOS + Xcode 上编译、签名生成，Windows 上无法产出。但不要求你有 Mac：
 
