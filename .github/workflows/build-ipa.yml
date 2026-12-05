@@ -45,17 +45,23 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             clean archive
 
-      - name: 导出 IPA
+      - name: 手动打包 IPA（ad-hoc 签名）
         run: |
           cd "${{ steps.locate.outputs.dir }}"
-          xcodebuild -exportArchive \
-            -archivePath "$PWD/build/OpenCodeRemote.xcarchive" \
-            -exportPath "$PWD/build/export" \
-            -exportOptionsPlist ExportOptions.plist
+          APP="$PWD/build/OpenCodeRemote.xcarchive/Products/Applications/OpenCodeRemote.app"
+          test -d "$APP" || { echo "未找到编译产物 .app"; exit 1; }
+          # 归档时未签名，这里手动 ad-hoc 签名（不需要开发者账号/Team）
+          codesign --force --sign - --preserve-metadata=entitlements,identifier "$APP"
+          # 标准 IPA 结构：Payload/OpenCodeRemote.app
+          mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          cd build/ipa
+          zip -qry ../OpenCodeRemote.ipa Payload
+          echo "IPA 已生成"
 
       - name: 校验 IPA
         run: |
-          IPA=$(find "${{ steps.locate.outputs.dir }}/build/export" -name '*.ipa' | head -1)
+          IPA="${{ steps.locate.outputs.dir }}/build/OpenCodeRemote.ipa"
           test -f "$IPA" || { echo "未生成 IPA"; exit 1; }
           unzip -l "$IPA" | grep -q 'Payload/OpenCodeRemote.app' || { echo "IPA 结构异常"; exit 1; }
           echo "IPA 大小: $(du -h "$IPA" | cut -f1)"
@@ -64,5 +70,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: OpenCodeRemote-IPA
-          path: ${{ steps.locate.outputs.dir }}/build/export/*.ipa
+          path: ${{ steps.locate.outputs.dir }}/build/OpenCodeRemote.ipa
           retention-days: 90
