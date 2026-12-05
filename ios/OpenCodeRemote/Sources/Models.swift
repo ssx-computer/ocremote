@@ -106,7 +106,7 @@ struct OCMessage: Codable, Identifiable, Equatable {
     let content: [ContentPart]? // assistant 消息
     let agent: String?
     let model: ModelRef?
-    struct TimeInfo: Codable {
+    struct TimeInfo: Codable, Equatable {
         let created: Double?
     }
     let time: TimeInfo?
