@@ -20,7 +20,12 @@ struct FilesView: View {
     @State private var showAlert = false
 
     private var workspace: String {
-        app.serverConfig?.directory ?? ""
+        app.openCodeWorkspace ?? app.serverConfig?.directory ?? ""
+    }
+
+    private var workspaceName: String {
+        let trimmed = workspace.replacingOccurrences(of: "\\", with: "/")
+        return trimmed.components(separatedBy: "/").filter { !$0.isEmpty }.last ?? workspace
     }
 
     private var currentAbs: String {
@@ -48,6 +53,52 @@ struct FilesView: View {
                     }
                 } else {
                     List {
+                        Section {
+                            Menu {
+                                ForEach(app.openCodeProjects) { project in
+                                    Button {
+                                        app.selectWorkspace(project.canonical)
+                                    } label: {
+                                        HStack {
+                                            Text(project.name)
+                                            if samePath(project.canonical, workspace) {
+                                                Image(systemName: "checkmark")
+                                            }
+                                        }
+                                    }
+                                }
+                                if !app.openCodeProjects.isEmpty { Divider() }
+                                Button {
+                                    Task {
+                                        await app.refreshWorkspace()
+                                        load()
+                                    }
+                                } label: {
+                                    Label("刷新 opencode 工作区", systemImage: "arrow.clockwise")
+                                }
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "folder.badge.gearshape")
+                                        .foregroundStyle(.tint)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(workspaceName)
+                                            .foregroundStyle(.primary)
+                                        Text(workspace)
+                                            .font(.caption2.monospaced())
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                            .truncationMode(.head)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.up.chevron.down")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        } header: {
+                            Text("opencode 工作区")
+                        }
+
                         if !currentRel.isEmpty {
                             Section {
                                 Button {
@@ -110,7 +161,13 @@ struct FilesView: View {
                 }
             }
             .task {
+                await app.refreshWorkspace()
                 if items.isEmpty { load() }
+            }
+            .onChange(of: workspace) { _ in
+                currentRel = ""
+                items = []
+                load()
             }
         }
         .fileImporter(
@@ -126,7 +183,11 @@ struct FilesView: View {
             }
         }
         .sheet(isPresented: $showNewFile) {
-            NewTextFileSheet(directory: currentAbs, existingNames: Set(items.map { displayName($0).lowercased() })) {
+            NewTextFileSheet(
+                directory: currentAbs,
+                location: workspace,
+                existingNames: Set(items.map { displayName($0).lowercased() })
+            ) {
                 load()
             }
         }
@@ -163,7 +224,7 @@ struct FilesView: View {
             }
         } else {
             NavigationLink {
-                FileViewerView(absPath: pathJoin(workspace, item.path), displayPath: trimmedRelative(item.path))
+                FileViewerView(absPath: pathJoin(workspace, item.path), displayPath: trimmedRelative(item.path), workspace: workspace)
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: fileIcon(item))
@@ -216,9 +277,10 @@ struct FilesView: View {
         loading = true
         error = nil
         let path = currentAbs
+        let location = workspace
         Task {
             do {
-                let list = try await api.listDir(path: path)
+                let list = try await api.listDir(path: path, location: location)
                 await MainActor.run {
                     items = list
                     loading = false
@@ -235,6 +297,7 @@ struct FilesView: View {
     private func upload(_ urls: [URL]) {
         guard let api = app.api, !urls.isEmpty else { return }
         let destDir = currentAbs
+        let location = workspace
         var used = Set(items.map { displayName($0).lowercased() })
         uploading = true
         Task {
@@ -250,7 +313,7 @@ struct FilesView: View {
                     }
                     let data = try Data(contentsOf: url, options: .mappedIfSafe)
                     let name = uniqueName(url.lastPathComponent.isEmpty ? "未命名文件" : url.lastPathComponent, used: &used)
-                    try await api.writeFile(absPath: pathJoin(destDir, name), data: data)
+                    try await api.writeFile(absPath: pathJoin(destDir, name), data: data, location: location)
                 } catch {
                     failures.append("\(url.lastPathComponent): \(error.localizedDescription)")
                 }
@@ -269,9 +332,10 @@ struct FilesView: View {
     private func download(_ item: FSItem) {
         guard let api = app.api else { return }
         let abs = pathJoin(workspace, item.path)
+        let location = workspace
         Task {
             do {
-                let data = try await api.readFileData(absPath: abs)
+                let data = try await api.readFileData(absPath: abs, location: location)
                 let url = try makeDownloadFile(name: displayName(item), data: data)
                 await MainActor.run {
                     shareURL = url
@@ -318,6 +382,7 @@ struct NewTextFileSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let directory: String
+    let location: String
     let existingNames: Set<String>
     let onCreated: () -> Void
 
@@ -384,7 +449,7 @@ struct NewTextFileSheet: View {
         let data = Data(content.utf8)
         Task {
             do {
-                try await api.writeFile(absPath: abs, data: data)
+                try await api.writeFile(absPath: abs, data: data, location: location)
                 await MainActor.run {
                     busy = false
                     onCreated()
@@ -406,6 +471,7 @@ struct FileViewerView: View {
     @EnvironmentObject var app: AppState
     let absPath: String
     let displayPath: String
+    let workspace: String
 
     @State private var data: Data?
     @State private var content: String?
@@ -519,7 +585,7 @@ struct FileViewerView: View {
         guard let api = app.api else { return }
         Task {
             do {
-                let fileData = try await api.readFileData(absPath: absPath)
+                let fileData = try await api.readFileData(absPath: absPath, location: workspace)
                 let text = String(data: fileData, encoding: .utf8)
                 await MainActor.run {
                     data = fileData
@@ -562,6 +628,15 @@ struct ActivityView: UIViewControllerRepresentable {
 }
 
 // MARK: - 路径工具
+
+func samePath(_ lhs: String, _ rhs: String) -> Bool {
+    func normalize(_ s: String) -> String {
+        var v = s.replacingOccurrences(of: "\\", with: "/")
+        while v.count > 1 && v.hasSuffix("/") { v.removeLast() }
+        return v.lowercased()
+    }
+    return normalize(lhs) == normalize(rhs)
+}
 
 func pathJoin(_ base: String, _ relative: String) -> String {
     var b = base.replacingOccurrences(of: "\\", with: "/")
