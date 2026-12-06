@@ -110,6 +110,7 @@ struct ChatView: View {
             })
         }
         .task {
+            app.setFocusedSession(sessionID)
             app.refreshMessages(sessionID: sessionID)
             await app.refreshSessions()
             await app.refreshForms()
