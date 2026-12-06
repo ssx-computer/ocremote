@@ -101,9 +101,12 @@ actor APIClient {
         return r.data
     }
 
-    func createSession(title: String? = nil) async throws -> OCSession {
+    func createSession(title: String? = nil, directory: String? = nil) async throws -> OCSession {
         var body: [String: Any] = [:]
         if let title { body["title"] = title }
+        if let directory {
+            body["location"] = ["directory": directory]
+        }
         let r: SessionResponse = try await run("POST", "api/session", body: try JSONSerialization.data(withJSONObject: body))
         return r.data
     }
@@ -145,6 +148,32 @@ actor APIClient {
     }
 
     // MARK: 权限
+
+    // MARK: Form（question 工具）
+
+    func forms() async throws -> [OCForm] {
+        let r: FormListResponse = try await run("GET", "api/form")
+        return r.data
+    }
+
+    func replyForm(sessionID: String, formID: String, answer: [String: Any]) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["answer": answer])
+        try await runVoid("POST", "api/session/\(sessionID)/form/\(formID)/reply", body: body)
+    }
+
+    // MARK: 上下文
+
+    func context(sessionID: String) async throws -> [OCMessage] {
+        struct ContextResponse: Codable { let data: [OCMessage] }
+        let r: ContextResponse = try await run("GET", "api/session/\(sessionID)/context")
+        return r.data.reversed()
+    }
+
+    // MARK: 工作区
+
+    func location() async throws -> LocationInfo {
+        try await run("GET", "api/location")
+    }
 
     func permissionRequests() async throws -> [PermissionRequest] {
         let r: PermissionListResponse = try await run("GET", "api/permission/request")
