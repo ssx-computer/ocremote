@@ -23,12 +23,13 @@ import (
 // opencodeManager 负责 opencode serve 进程的生命周期：
 // 探测 → 启动 → 抓取 stdout 上的 "server password <xxx>" → 提供基础信息。
 type opencodeManager struct {
-	opts     opencodeOptions
-	mu       sync.Mutex
-	password string
-	cmd      *exec.Cmd
-	infoData *ocInfo
-	client   *http.Client
+	opts       opencodeOptions
+	mu         sync.Mutex
+	password   string
+	cmd        *exec.Cmd
+	infoData   *ocInfo
+	client     *http.Client
+	activePort int
 }
 
 type opencodeOptions struct {
@@ -47,13 +48,29 @@ type ocInfo struct {
 
 func newOpencodeManager(o opencodeOptions) *opencodeManager {
 	return &opencodeManager{
-		opts:   o,
-		client: &http.Client{Timeout: 4 * time.Second},
+		opts:       o,
+		client:     &http.Client{Timeout: 4 * time.Second},
+		activePort: o.Port,
 	}
 }
 
+func (m *opencodeManager) port() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.activePort == 0 {
+		return m.opts.Port
+	}
+	return m.activePort
+}
+
+func (m *opencodeManager) setPort(p int) {
+	m.mu.Lock()
+	m.activePort = p
+	m.mu.Unlock()
+}
+
 func (m *opencodeManager) baseURL() string {
-	return fmt.Sprintf("http://127.0.0.1:%d", m.opts.Port)
+	return fmt.Sprintf("http://127.0.0.1:%d", m.port())
 }
 
 // probe 检查 opencode serve 是否可用。密码可能来自:
@@ -125,9 +142,20 @@ func (m *opencodeManager) ensureRunning(ctx context.Context) error {
 func (m *opencodeManager) launch() error {
 	m.stopInternal() // 清理旧进程
 
-	envPW := os.Getenv("OPENCODE_SERVER_PASSWORD")
-	_ = envPW
-	cmd := exec.Command(m.opts.Bin, "serve", "--port", itoa(m.opts.Port), "--hostname", "127.0.0.1")
+	// 4096 可能被一个旧 opencode 占着，而新 bridge 不知道它的随机密码。
+	// 这种情况下自动使用下一个空闲端口，避免等待 30 秒后启动失败。
+	port := m.opts.Port
+	if !portFree(port) {
+		alt, ok := nextFreePort(port+1, port+20)
+		if !ok {
+			return fmt.Errorf("opencode 端口 %d 已被占用，且找不到可用的备用端口", port)
+		}
+		fmt.Printf("!! 端口 %d 已被其它进程占用，opencode 改用 %d\n", port, alt)
+		port = alt
+	}
+	m.setPort(port)
+
+	cmd := exec.Command(m.opts.Bin, "serve", "--port", itoa(port), "--hostname", "127.0.0.1")
 	cmd.Dir = m.opts.Dir
 	cmd.Env = os.Environ()
 	cmd.SysProcAttr = hideWindow()
@@ -181,6 +209,24 @@ func (m *opencodeManager) launch() error {
 		}
 	}
 	return errors.New("等待 opencode serve 就绪超时")
+}
+
+func portFree(port int) bool {
+	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		return false
+	}
+	_ = ln.Close()
+	return true
+}
+
+func nextFreePort(start, end int) (int, bool) {
+	for port := start; port <= end; port++ {
+		if portFree(port) {
+			return port, true
+		}
+	}
+	return 0, false
 }
 
 func (m *opencodeManager) info() ocInfo {
