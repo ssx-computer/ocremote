@@ -22,6 +22,9 @@ final class AppState: ObservableObject {
     // 每个会话的消息缓存（会话 ID → 消息数组）
     @Published var messagesBySession: [String: [OCMessage]] = [:]
 
+    // 待回答的表单（question 工具）
+    @Published var activeForms: [OCForm] = []
+
     var api: APIClient?
     private var sse: SSEClient?
     private var pollTimer: Timer?
@@ -75,6 +78,7 @@ final class AppState: ObservableObject {
         streamDrafts = [:]
         busySessions = []
         activePermissions = []
+        activeForms = []
         connectionState = .idle
     }
 
@@ -114,6 +118,7 @@ final class AppState: ObservableObject {
         pollTimer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 await self?.pollPermissions()
+                await self?.pollForms()
             }
         }
     }
@@ -193,9 +198,9 @@ final class AppState: ObservableObject {
         }
     }
 
-    func createSession(title: String?) async throws -> OCSession {
+    func createSession(title: String?, directory: String? = nil) async throws -> OCSession {
         guard let api else { throw APIError.server(status: 0, message: "未连接") }
-        let s = try await api.createSession(title: title)
+        let s = try await api.createSession(title: title, directory: directory)
         await refreshSessions()
         return s
     }
@@ -209,6 +214,26 @@ final class AppState: ObservableObject {
             activePermissions = reqs
         } catch {
             // 静默
+        }
+    }
+
+    private func pollForms() async {
+        guard let api, connectionState == .connected else { return }
+        do {
+            let forms = try await api.forms()
+            activeForms = forms
+        } catch {
+            // 静默
+        }
+    }
+
+    /// 回答表单（question 工具）
+    func replyForm(_ form: OCForm, answers: [String: Any]) {
+        activeForms.removeAll { $0.id == form.id }
+        guard let api else { return }
+        Task {
+            try? await api.replyForm(sessionID: form.sessionID, formID: form.id, answer: answers)
+            await pollForms()
         }
     }
 
