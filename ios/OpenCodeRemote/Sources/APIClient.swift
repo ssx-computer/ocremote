@@ -202,9 +202,8 @@ actor APIClient {
         return r.data
     }
 
-    func readTextFile(absPath: String) async throws -> String {
-        // /api/fs/read/<绝对路径>：路径整体放进 URL path（保留 /，其余百分号编码）。
-        // 注意不能用 appendingPathComponent（会把已编码的 % 再转义），直接拼字符串。
+    func readFileData(absPath: String) async throws -> Data {
+        // /api/fs/read/<路径>：路径整体放进 URL path。
         let encoded = absPath.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "/").union(.alphanumerics)) ?? absPath
         guard let url = URL(string: baseURL.absoluteString + "/api/fs/read/" + encoded) else {
             throw APIError.server(status: 0, message: "非法路径")
@@ -212,10 +211,30 @@ actor APIClient {
         var req = URLRequest(url: url)
         req.httpMethod = "GET"
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        req.timeoutInterval = 60
+        req.timeoutInterval = 120
         let (data, resp) = try await session.data(for: req)
         try check(resp, data)
+        return data
+    }
+
+    func readTextFile(absPath: String) async throws -> String {
+        let data = try await readFileData(absPath: absPath)
         return String(data: data, encoding: .utf8) ?? "（非 UTF-8 文本文件，无法预览）"
+    }
+
+    /// 写入原始字节（文本、图片、任意文件相同）。
+    /// opencode 的接口：POST /api/experimental/fs/write?path=<绝对或相对路径>
+    func writeFile(absPath: String, data: Data) async throws {
+        var comps = URLComponents(url: baseURL.appendingPathComponent("api/experimental/fs/write"), resolvingAgainstBaseURL: false)!
+        comps.queryItems = [URLQueryItem(name: "path", value: absPath)]
+        var req = URLRequest(url: comps.url!)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        req.timeoutInterval = 180
+        req.httpBody = data
+        let (respData, resp) = try await session.data(for: req)
+        try check(resp, respData)
     }
 
     // MARK: SSE 流地址（静态，主线程可直接调用）
