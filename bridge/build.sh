@@ -8,7 +8,12 @@ mkdir -p "$OUT"
 build() {
   local GOOS=$1 GOARCH=$2 EXT=$3
   echo "→ $GOOS/$GOARCH"
-  CGO_ENABLED=0 GOOS=$GOOS GOARCH=$GOARCH go build -ldflags "-s -w" -o "$OUT/ocbridge_$GOOS_$GOARCH$EXT" .
+  if [ "$GOOS" = "windows" ]; then
+    # -H=windowsgui：无控制台窗口，系统托盘 + GUI 模式静默运行
+    CGO_ENABLED=0 GOOS=$GOOS GOARCH=$GOARCH go build -ldflags "-s -w -H=windowsgui" -o "$OUT/ocbridge_${GOOS}_${GOARCH}${EXT}" .
+  else
+    CGO_ENABLED=0 GOOS=$GOOS GOARCH=$GOARCH go build -ldflags "-s -w" -o "$OUT/ocbridge_${GOOS}_${GOARCH}${EXT}" .
+  fi
 }
 
 build windows amd64 .exe
