@@ -107,7 +107,7 @@ func main() {
 		fatal("无法连接或启动 opencode: %v\n如果你已手动运行 opencode serve，请检查端口；否则确认 opencode 在 PATH 中。", err)
 	}
 	info := oc.info()
-	fmt.Printf("✔ opencode v%s 已就绪 (127.0.0.1:%d, 工作目录 %s)\n", info.Version, *ocPort, dir)
+	fmt.Printf("✔ opencode v%s 已就绪 (127.0.0.1:%d, 工作目录 %s)\n", info.Version, oc.port(), dir)
 
 	// 3. 配对码
 	pairer := newPairer(*pairCodeTTL)
