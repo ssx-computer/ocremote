@@ -245,9 +245,22 @@ func (m *opencodeManager) stop() {
 func (m *opencodeManager) stopInternal() {
 	m.mu.Lock()
 	cmd := m.cmd
+	info := m.infoData
 	m.cmd = nil
+	m.infoData = nil
 	m.mu.Unlock()
+
+	// opencode CLI 启动后会派生真正的 `serve --service` 进程，启动器本身可能已经退出。
+	// /api/info 返回的 pid 才是实际服务进程，优先按它杀整棵进程树。
+	if info != nil && info.Pid > 0 {
+		if err := killProcessTree(info.Pid); err != nil {
+			fmt.Printf("!! 关闭 opencode 失败: %v\n", err)
+		}
+	}
 	if cmd != nil && cmd.Process != nil {
+		if info == nil || info.Pid != cmd.Process.Pid {
+			_ = killProcessTree(cmd.Process.Pid)
+		}
 		_ = cmd.Process.Kill()
 		go cmd.Wait()
 	}
