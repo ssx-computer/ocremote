@@ -19,7 +19,7 @@
 ## 〇、IPA 已编译完成 ✅
 
 `ipa-download/OpenCodeRemote.ipa` 就是编译好的安装包（ad-hoc 签名，**支持 iOS 15.0 及以上**，带自定义 App 图标）。
-也可从 GitHub Actions 下载：<https://github.com/ssx-computer/ocremote/actions/runs/47629179833>
+也可从 GitHub Actions 下载：<https://github.com/ssx-computer/ocremote/actions/runs/47630531616>
 
 **v1.5 修正**：
 - ✅ 文件页使用 **opencode 自己的工作区**（`GET /api/location`），不再使用 ocbridge 启动目录
