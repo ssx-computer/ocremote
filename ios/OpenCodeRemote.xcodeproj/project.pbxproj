@@ -41,6 +41,9 @@
 		B000000000000000000000E /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		A100000000000000000001F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B000000000000000000000F /* EmptyStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyStateView.swift; sourceTree = "<group>"; };
+		B0000000000000000000010 /* FormViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormViews.swift; sourceTree = "<group>"; };
+		B0000000000000000000011 /* ContextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContextView.swift; sourceTree = "<group>"; };
+		A1000000000000000000020 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A1000000000000000000011 /* OpenCodeRemote.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenCodeRemote.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -80,6 +83,8 @@
 				B0000000000000000000005 /* ServerStore.swift */,
 				B000000000000000000000E /* SettingsView.swift */,
 				B000000000000000000000F /* EmptyStateView.swift */,
+				B0000000000000000000010 /* FormViews.swift */,
+				B0000000000000000000011 /* ContextView.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -88,6 +93,7 @@
 			isa = PBXGroup;
 			children = (
 				A100000000000000000001F /* Info.plist */,
+				A1000000000000000000020 /* Assets.xcassets */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -108,6 +114,7 @@
 			buildConfigurationList = A1000000000000000000003 /* Build configuration list for PBXNativeTarget "OpenCodeRemote" */;
 			buildPhases = (
 				A1000000000000000000005 /* Sources */,
+				A1000000000000000000021 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -153,6 +160,20 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		A1000000000000000000021 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000000000000000000022 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000022 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000020 /* Assets.xcassets */; };
+		C0000000000000000000010 /* FormViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000010 /* FormViews.swift */; };
+		C0000000000000000000011 /* ContextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000011 /* ContextView.swift */; };
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		A1000000000000000000005 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -173,6 +194,8 @@
 				C000000000000000000000D /* FilesView.swift in Sources */,
 				C000000000000000000000E /* SettingsView.swift in Sources */,
 				C000000000000000000000F /* EmptyStateView.swift in Sources */,
+				C0000000000000000000010 /* FormViews.swift in Sources */,
+				C0000000000000000000011 /* ContextView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -228,7 +251,7 @@
 		A1000000000000000000014 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
@@ -253,7 +276,7 @@
 		A1000000000000000000015 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
