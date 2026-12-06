@@ -171,6 +171,10 @@ struct OCForm: Codable, Identifiable {
     let id: String
     let sessionID: String
     let title: String
+    struct Metadata: Codable {
+        let kind: String?
+    }
+    let metadata: Metadata?
     let fields: [FormField]
 }
 
@@ -182,12 +186,14 @@ struct FormField: Codable, Identifiable {
     let description: String?
     let required: Bool?
     let options: [FormOption]?
+    let custom: Bool?
+    let placeholder: String?
     let `default`: AnyCodable?
 
     var id: String { key }
 
     enum CodingKeys: String, CodingKey {
-        case key, type, title, description, required, options
+        case key, type, title, description, required, options, custom, placeholder
         case `default`
     }
 }
@@ -258,6 +264,7 @@ struct SSEEvent: Codable {
         let output: AnyCodable?
         let title: String?
         let state: AnyCodable?
+        let form: OCForm?
     }
     let data: EventData?
 }
