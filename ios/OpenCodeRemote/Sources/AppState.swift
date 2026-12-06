@@ -14,6 +14,10 @@ final class AppState: ObservableObject {
     @Published var sessions: [OCSession] = []
     @Published var activePermissions: [PermissionRequest] = []
 
+    // opencode 当前工作区与已知项目
+    @Published var openCodeWorkspace: String?
+    @Published var openCodeProjects: [OCProject] = []
+
     // 正在流式输出的草稿（assistantMessageID → 累积文本）
     @Published var streamDrafts: [String: String] = [:]
     // 正在运行的会话
@@ -57,6 +61,7 @@ final class AppState: ObservableObject {
                 self.startSSE(client: client)
                 await self.refreshSessions()
                 await self.pollForms()
+                await self.refreshWorkspace()
             } catch {
                 self.connectionState = .disconnected
                 self.serverError = error.localizedDescription
@@ -81,6 +86,8 @@ final class AppState: ObservableObject {
         api = nil
         serverConfig = nil
         sessions = []
+        openCodeWorkspace = nil
+        openCodeProjects = []
         messagesBySession = [:]
         streamDrafts = [:]
         busySessions = []
@@ -187,6 +194,22 @@ final class AppState: ObservableObject {
     }
 
     // MARK: 数据刷新
+
+    /// 读取 opencode 自己的当前工作区和项目列表。
+    /// 注意不能使用 ocbridge 的启动目录代替：opencode 可能已经被 CLI 切换到别的项目。
+    func refreshWorkspace() async {
+        guard let api else { return }
+        if let location = try? await api.location() {
+            openCodeWorkspace = location.directory
+        }
+        if let projects = try? await api.projects() {
+            openCodeProjects = projects.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        }
+    }
+
+    func selectWorkspace(_ directory: String) {
+        openCodeWorkspace = directory
+    }
 
     func refreshSessions(fireAndForget: Bool = false) async {
         guard let api else { return }
