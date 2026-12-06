@@ -124,7 +124,7 @@ go build -ldflags "-s -w" -o ocbridge .
 | `-no-mdns` | 关闭 mDNS 广播 | false |
 | `-pair-ttl` | 配对码有效期 | 15m |
 
-> opencode serve 始终只绑定 127.0.0.1，对外只有一个带 Token 鉴权的 ocbridge 端口。opencode 掉线会自动重启（每 5s 健康检查）。
+> opencode serve 始终只绑定 127.0.0.1，对外只有一个带 Token 鉴权的 ocbridge 端口。opencode 掉线会自动重启（每 5s 健康检查）。如果 4096 被一个旧 opencode 实例占用（新 bridge 不知道它的随机密码），会自动改用 4097–4116 中的空闲端口，不会再卡 30 秒后启动失败。
 
 ## 二、手机端：编译 iOS App（需要 Mac + Xcode 15+）
 
