@@ -91,7 +91,7 @@ struct FormSheet: View {
         .onAppear {
             // 填充默认值
             for field in form.fields {
-                if let def = field.default {
+                if let def = field.`default` {
                     answers[field.key] = jsonValue(def)
                 } else if field.type == "multiselect" {
                     answers[field.key] = [String]()
