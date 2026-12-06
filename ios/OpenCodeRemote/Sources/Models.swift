@@ -157,6 +157,60 @@ struct PermissionRequest: Codable, Identifiable {
     let message: String?
 }
 
+// MARK: - Form（question 工具 / 交互式表单）
+
+struct FormListResponse: Codable {
+    let data: [OCForm]
+}
+
+struct FormDetailResponse: Codable {
+    let data: OCForm
+}
+
+struct OCForm: Codable, Identifiable {
+    let id: String
+    let sessionID: String
+    let title: String
+    let fields: [FormField]
+}
+
+/// 宽松解析表单字段（string/number/integer/boolean/multiselect/external）
+struct FormField: Codable, Identifiable {
+    let key: String
+    let type: String
+    let title: String?
+    let description: String?
+    let required: Bool?
+    let options: [FormOption]?
+    let default: AnyCodable?
+
+    var id: String { key }
+
+    enum CodingKeys: String, CodingKey {
+        case key, type, title, description, required, options
+        case `default`
+    }
+}
+
+struct FormOption: Codable, Identifiable {
+    let value: String
+    let label: String
+    let description: String?
+    var id: String { value }
+}
+
+// MARK: - Location（工作区）
+
+struct LocationInfo: Codable {
+    let directory: String
+    struct Project: Codable {
+        let id: String
+        let directory: String?
+        let canonical: String?
+    }
+    let project: Project?
+}
+
 // MARK: - 桥接服务器模型
 
 struct DiscoveredServer: Identifiable, Equatable {
