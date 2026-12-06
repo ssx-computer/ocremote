@@ -65,14 +65,26 @@ cd ios && chmod +x build-ipa.sh && ./build-ipa.sh
 
 ## 一、PC 端：编译并运行 ocbridge
 
-### Windows
+### Windows（GUI 静默模式）
 
-需要 Go 1.21+：
+Windows 版默认编译为无控制台窗口的 GUI 程序，运行后完全静默，只在系统托盘出现图标：
 
 ```bat
 cd ocremote\bridge
-go build -ldflags "-s -w" -o ocbridge.exe .
-ocbridge.exe
+go build -ldflags "-s -w -H=windowsgui" -o ocbridge.exe .
+ocbridge.exe -silent -dir "C:\path\to\project"
+```
+
+- 双击托盘图标打开控制面板：显示配对码、端口、opencode 版本、工作区和自启状态
+- 托盘右键菜单：复制配对码、重启 opencode、开启/关闭开机自启、退出
+- 日志：`%LOCALAPPDATA%\OpenCodeRemote\ocbridge.log`
+- 需要旧版控制台输出时用：`ocbridge.exe -gui=false`
+
+也可直接用程序管理自启（写入当前用户的 Run 项）：
+
+```bat
+ocbridge.exe -install-autostart -dir "C:\path\to\project"
+ocbridge.exe -uninstall-autostart
 ```
 
 ### macOS / Linux
