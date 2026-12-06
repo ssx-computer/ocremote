@@ -112,6 +112,7 @@ struct ChatView: View {
         .task {
             app.refreshMessages(sessionID: sessionID)
             await app.refreshSessions()
+            await app.refreshForms()
             loadAgents()
             if let s = app.sessions.first(where: { $0.id == sessionID }) {
                 currentModel = s.model
