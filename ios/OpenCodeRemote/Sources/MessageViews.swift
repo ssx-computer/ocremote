@@ -50,6 +50,9 @@ struct AssistantBubble: View {
                 Image(systemName: "sparkles")
                     .font(.caption)
                     .foregroundStyle(.tint)
+                if let provider = message.model?.providerID {
+                    ProviderBadge(provider: provider, size: 10)
+                }
                 Text([message.agent ?? "", message.model?.id ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.caption)
                     .foregroundStyle(.secondary)
