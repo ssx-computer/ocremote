@@ -358,9 +358,16 @@ struct BubbleShape: Shape {
         let tail: CGFloat = 6
         var p = Path()
         if right {
-            p.addRoundedRect(in: rect, cornerRadii: .init(topLeading: r, bottomLeading: r, bottomTrailing: tail, topTrailing: r), style: .continuous)
+            p.addRoundedRect(in: rect, cornerSize: CGSize(width: r, height: r), style: .continuous)
+            // 右下角收一个小尾巴（用一个三角形近似）
+            p.addPath(Path { path in
+                path.move(to: CGPoint(x: rect.maxX - tail, y: rect.maxY))
+                path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - tail))
+                path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+                path.closeSubpath()
+            })
         } else {
-            p.addRoundedRect(in: rect, cornerRadii: .init(topLeading: tail, bottomLeading: r, bottomTrailing: r, topTrailing: r), style: .continuous)
+            p.addRoundedRect(in: rect, cornerSize: CGSize(width: r, height: r), style: .continuous)
         }
         return p
     }
