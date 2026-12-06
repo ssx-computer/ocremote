@@ -182,7 +182,7 @@ struct FormField: Codable, Identifiable {
     let description: String?
     let required: Bool?
     let options: [FormOption]?
-    let default: AnyCodable?
+    let `default`: AnyCodable?
 
     var id: String { key }
 
