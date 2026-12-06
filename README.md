@@ -19,7 +19,7 @@
 ## 〇、IPA 已编译完成 ✅
 
 `ipa-download/OpenCodeRemote.ipa` 就是编译好的安装包（ad-hoc 签名，**支持 iOS 15.0 及以上**，带自定义 App 图标）。
-也可从 GitHub Actions 下载：<https://github.com/ssx-computer/ocremote/actions/runs/47606877491>
+也可从 GitHub Actions 下载：<https://github.com/ssx-computer/ocremote/actions/runs/47610199372>
 
 **v1.3 修复**：
 - ✅ 手机端问题弹窗“一闪而过”：根因是跨工作区时全局 `/api/form` 返回空，旧轮询把 SSE 刚弹出的问题覆盖掉。改为按会话查询 `/api/session/{id}/form`，并让 SSE 事件优先、轮询只补充不覆盖。
