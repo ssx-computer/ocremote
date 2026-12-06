@@ -20,7 +20,11 @@ struct MainTabView: View {
             }
         }
         .overlay(alignment: .center) {
-            PermissionOverlay()
+            if !app.activeForms.isEmpty {
+                FormOverlay()
+            } else {
+                PermissionOverlay()
+            }
         }
     }
 }
