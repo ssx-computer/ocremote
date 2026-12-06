@@ -14,13 +14,32 @@ struct FilesView: View {
     @State private var uploading = false
     @State private var showImporter = false
     @State private var showNewFile = false
+    @State private var showWorkspacePicker = false
     @State private var shareURL: URL?
     @State private var showShare = false
     @State private var alertText = ""
     @State private var showAlert = false
 
     private var workspace: String {
-        app.openCodeWorkspace ?? app.serverConfig?.directory ?? ""
+        app.selectedWorkspace ?? app.openCodeWorkspace ?? app.serverConfig?.directory ?? ""
+    }
+
+    /// 全部 opencode 工作区：已知项目 + 各会话绑定的目录 + 当前目录，去重。
+    private var workspaceChoices: [WorkspaceChoice] {
+        var seen = Set<String>()
+        var out: [WorkspaceChoice] = []
+        func add(_ path: String?) {
+            guard let path = path?.trimmingCharacters(in: .whitespacesAndNewlines), !path.isEmpty else { return }
+            let key = path.replacingOccurrences(of: "\\", with: "/").lowercased()
+            guard !seen.contains(key) else { return }
+            seen.insert(key)
+            out.append(WorkspaceChoice(path: path))
+        }
+        add(app.selectedWorkspace)
+        add(app.openCodeWorkspace)
+        for project in app.openCodeProjects { add(project.canonical) }
+        for session in app.sessions { add(session.location?.directory) }
+        return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     private var workspaceName: String {
@@ -54,28 +73,8 @@ struct FilesView: View {
                 } else {
                     List {
                         Section {
-                            Menu {
-                                ForEach(app.openCodeProjects) { project in
-                                    Button {
-                                        app.selectWorkspace(project.canonical)
-                                    } label: {
-                                        HStack {
-                                            Text(project.name)
-                                            if samePath(project.canonical, workspace) {
-                                                Image(systemName: "checkmark")
-                                            }
-                                        }
-                                    }
-                                }
-                                if !app.openCodeProjects.isEmpty { Divider() }
-                                Button {
-                                    Task {
-                                        await app.refreshWorkspace()
-                                        load()
-                                    }
-                                } label: {
-                                    Label("刷新 opencode 工作区", systemImage: "arrow.clockwise")
-                                }
+                            Button {
+                                showWorkspacePicker = true
                             } label: {
                                 HStack(spacing: 10) {
                                     Image(systemName: "folder.badge.gearshape")
@@ -90,8 +89,11 @@ struct FilesView: View {
                                             .truncationMode(.head)
                                     }
                                     Spacer()
-                                    Image(systemName: "chevron.up.chevron.down")
+                                    Text("\(workspaceChoices.count) 个")
                                         .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -162,10 +164,25 @@ struct FilesView: View {
             }
             .task {
                 await app.refreshWorkspace()
-                if items.isEmpty { load() }
+                await app.refreshSessions(fireAndForget: true)
+                if app.selectedWorkspace == nil {
+                    app.selectWorkspace(app.openCodeWorkspace ?? app.serverConfig?.directory ?? "")
+                }
+                currentRel = app.fileBrowserPath(for: workspace)
+                load()
+            }
+            .onAppear {
+                // 初次进入由 .task 初始化；之后从其它 Tab 切回来时恢复该工作区路径。
+                guard app.selectedWorkspace != nil else { return }
+                let saved = app.fileBrowserPath(for: workspace)
+                if saved != currentRel || items.isEmpty {
+                    currentRel = saved
+                    items = []
+                    load()
+                }
             }
             .onChange(of: workspace) { _ in
-                currentRel = ""
+                currentRel = app.fileBrowserPath(for: workspace)
                 items = []
                 load()
             }
@@ -191,6 +208,9 @@ struct FilesView: View {
                 load()
             }
         }
+        .sheet(isPresented: $showWorkspacePicker) {
+            WorkspacePickerSheet(workspaces: workspaceChoices, selected: workspace)
+        }
         .sheet(isPresented: $showShare) {
             if let shareURL {
                 ActivityView(items: [shareURL])
@@ -207,9 +227,7 @@ struct FilesView: View {
     private func row(_ item: FSItem) -> some View {
         if item.isDir {
             Button {
-                currentRel = trimmedRelative(item.path)
-                items = []
-                load()
+                navigate(to: trimmedRelative(item.path))
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "folder.fill")
@@ -259,12 +277,17 @@ struct FilesView: View {
         return "doc.text"
     }
 
+    private func navigate(to relative: String) {
+        currentRel = trimmedRelative(relative)
+        app.setFileBrowserPath(currentRel, for: workspace)
+        items = []
+        load()
+    }
+
     private func goUp() {
         var parts = trimmedRelative(currentRel).components(separatedBy: "/").filter { !$0.isEmpty }
         if !parts.isEmpty { parts.removeLast() }
-        currentRel = parts.joined(separator: "/")
-        items = []
-        load()
+        navigate(to: parts.joined(separator: "/"))
     }
 
     private func load() {
@@ -276,6 +299,7 @@ struct FilesView: View {
         }
         loading = true
         error = nil
+        app.setFileBrowserPath(currentRel, for: workspace)
         let path = currentAbs
         let location = workspace
         Task {
@@ -371,6 +395,93 @@ struct FilesView: View {
                 return candidate
             }
             index += 1
+        }
+    }
+}
+
+// MARK: - 工作区选择
+
+struct WorkspaceChoice: Identifiable {
+    let path: String
+    var id: String { path.replacingOccurrences(of: "\\", with: "/").lowercased() }
+
+    var name: String {
+        let parts = path.replacingOccurrences(of: "\\", with: "/")
+            .components(separatedBy: "/")
+            .filter { !$0.isEmpty }
+        return parts.last ?? path
+    }
+}
+
+struct WorkspacePickerSheet: View {
+    @EnvironmentObject var app: AppState
+    @Environment(\.dismiss) private var dismiss
+
+    let workspaces: [WorkspaceChoice]
+    let selected: String
+    @State private var search = ""
+
+    private var filtered: [WorkspaceChoice] {
+        workspaces.filter {
+            search.isEmpty
+                || $0.name.localizedCaseInsensitiveContains(search)
+                || $0.path.localizedCaseInsensitiveContains(search)
+        }
+    }
+
+    var body: some View {
+        NavigationView {
+            List {
+                Section {
+                    ForEach(filtered) { workspace in
+                        Button {
+                            app.selectWorkspace(workspace.path)
+                            dismiss()
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "folder.fill")
+                                    .foregroundStyle(.tint)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(workspace.name)
+                                        .foregroundStyle(.primary)
+                                    Text(workspace.path)
+                                        .font(.caption2.monospaced())
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.head)
+                                }
+                                Spacer()
+                                if samePath(workspace.path, selected) {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(.tint)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } header: {
+                    Text("opencode 全部工作区（\(workspaces.count)）")
+                }
+            }
+            .searchable(text: $search, prompt: "搜索工作区")
+            .navigationTitle("选择工作区")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        Task {
+                            await app.refreshWorkspace()
+                            await app.refreshSessions(fireAndForget: true)
+                        }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                }
+            }
         }
     }
 }
