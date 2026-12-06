@@ -99,10 +99,15 @@ struct SessionRow: View {
                         .foregroundStyle(.purple)
                 }
                 if let model = session.model?.id {
-                    Text(model)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    HStack(spacing: 3) {
+                        if let provider = session.model?.providerID {
+                            ProviderBadge(provider: provider, size: 9)
+                        }
+                        Text(model)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
                 Spacer()
                 if let date = session.updatedDate {
@@ -141,6 +146,22 @@ struct NewSessionSheet: View {
     @State private var title = ""
     @State private var busy = false
     @State private var error: String?
+    @State private var selectedDirectory: String?
+    @State private var showWorkspacePicker = false
+
+    /// 可选工作区：当前目录 + 历史会话目录 + 手动输入
+    private var workspaceOptions: [String] {
+        var dirs: [String] = []
+        if let current = app.serverConfig?.directory { dirs.append(current) }
+        for s in app.sessions {
+            if let d = s.location?.directory, !d.isEmpty, !dirs.contains(d) { dirs.append(d) }
+        }
+        return dirs
+    }
+
+    private var resolvedDirectory: String? {
+        selectedDirectory ?? app.serverConfig?.directory
+    }
 
     var body: some View {
         NavigationView {
@@ -150,12 +171,42 @@ struct NewSessionSheet: View {
                 } footer: {
                     Text("将使用默认 agent（build）与默认模型，进入会话后可切换。")
                 }
+
+                Section("工作区") {
+                    Button {
+                        showWorkspacePicker = true
+                    } label: {
+                        HStack {
+                            Image(systemName: "folder")
+                                .foregroundStyle(.tint)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text((resolvedDirectory as NSString?)?.lastPathComponent ?? "默认工作区")
+                                    .foregroundStyle(.primary)
+                                Text(resolvedDirectory ?? "")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.head)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } footer: {
+                    Text("opencode 将在这个目录中读写文件、执行命令。")
+                }
+
                 if let error {
                     Text(error).foregroundStyle(.red).font(.footnote)
                 }
             }
             .navigationTitle("新建会话")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showWorkspacePicker) {
+                WorkspacePicker(directories: workspaceOptions, selected: $selectedDirectory)
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
@@ -174,11 +225,72 @@ struct NewSessionSheet: View {
         busy = true
         Task {
             do {
-                _ = try await app.createSession(title: title.isEmpty ? nil : title)
+                _ = try await app.createSession(title: title.isEmpty ? nil : title, directory: resolvedDirectory)
                 dismiss()
             } catch {
                 self.error = error.localizedDescription
                 busy = false
+            }
+        }
+    }
+}
+
+// MARK: - 工作区选择器
+
+struct WorkspacePicker: View {
+    @Environment(\.dismiss) private var dismiss
+    let directories: [String]
+    @Binding var selected: String?
+    @State private var custom = ""
+
+    var body: some View {
+        NavigationView {
+            List {
+                Section("可选目录") {
+                    ForEach(directories, id: \.self) { dir in
+                        Button {
+                            selected = dir
+                            dismiss()
+                        } label: {
+                            HStack {
+                                Image(systemName: "folder")
+                                    .foregroundStyle(.tint)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text((dir as NSString).lastPathComponent)
+                                    Text(dir)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.head)
+                                }
+                                Spacer()
+                                if selected == dir || (selected == nil && dir == directories.first) {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(.tint)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Section("手动输入路径") {
+                    TextField("电脑上的绝对路径", text: $custom)
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                        .textFieldStyle(.roundedBorder)
+                    Button("使用此路径") {
+                        if !custom.isEmpty { selected = custom }
+                        dismiss()
+                    }
+                    .disabled(custom.isEmpty)
+                }
+            }
+            .navigationTitle("选择工作区")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
             }
         }
     }
