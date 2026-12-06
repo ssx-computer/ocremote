@@ -24,6 +24,7 @@ var (
 	kernel32 = syscall.NewLazyDLL("kernel32.dll")
 	shell32  = syscall.NewLazyDLL("shell32.dll")
 	advapi32 = syscall.NewLazyDLL("advapi32.dll")
+	gdi32    = syscall.NewLazyDLL("gdi32.dll")
 
 	procRegisterClassEx     = user32.NewProc("RegisterClassExW")
 	procCreateWindowEx      = user32.NewProc("CreateWindowExW")
@@ -44,6 +45,8 @@ var (
 	procMessageBox          = user32.NewProc("MessageBoxW")
 	procGetDlgItem          = user32.NewProc("GetDlgItem")
 	procSetWindowText       = user32.NewProc("SetWindowTextW")
+	procSendMessage         = user32.NewProc("SendMessageW")
+	procCreateFont          = gdi32.NewProc("CreateFontW")
 
 	procCreatePopupMenu = user32.NewProc("CreatePopupMenu")
 	procAppendMenu      = user32.NewProc("AppendMenuW")
@@ -77,6 +80,7 @@ const (
 	wmClose        = 0x0010
 	wmRButtonUp    = 0x0205
 	wmLDoubleClick = 0x0203
+	wmSetFont      = 0x0030
 	wmApp          = 0x8000
 	trayCallback   = wmApp + 1
 
@@ -126,6 +130,7 @@ const (
 	menuAutostart
 	menuExit
 
+	panelHeader = 99
 	panelStatic = 100
 	btnCopy     = 2001
 	btnRestart  = 2002
@@ -201,6 +206,8 @@ var (
 	wndProcCB      uintptr
 	app            *guiApp
 	logFile        *os.File
+	panelFont      uintptr
+	headerFont     uintptr
 )
 
 func defaultGUIMode() bool { return true }
@@ -328,15 +335,8 @@ func createWindow(className *uint16, title string, style uint32, x, y, w, h int3
 }
 
 func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
-	if message == wmCommand || message == wmClose || message == wmDestroy || message == trayCallback {
-		fmt.Printf("[gui] hwnd=%d msg=0x%X w=%d l=%d tray=%d panel=%d\n", hwnd, message, wParam, lParam, trayWnd, panelWnd)
-	}
 	switch message {
 	case wmCreate:
-		if hwnd == panelWnd {
-			buildPanel(hwnd)
-			updatePanel()
-		}
 		return 0
 
 	case trayCallback:
@@ -413,26 +413,55 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	return ret
 }
 
+func makeFont(height int32, bold bool) uintptr {
+	name, _ := syscall.UTF16PtrFromString("Segoe UI")
+	weight := uintptr(400)
+	if bold {
+		weight = 700
+	}
+	font, _, _ := procCreateFont.Call(
+		uintptr(height), 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, 0, 0, uintptr(unsafe.Pointer(name)),
+	)
+	return font
+}
+
 func buildPanel(hwnd uintptr) {
+	if panelFont == 0 {
+		panelFont = makeFont(-15, false)
+		headerFont = makeFont(-21, true)
+	}
 	createControl := func(class string, text string, style uint32, id int32, x, y, w, h int32) uintptr {
 		c, _ := syscall.UTF16PtrFromString(class)
 		t, _ := syscall.UTF16PtrFromString(text)
 		ctrl, _, _ := procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(c)), uintptr(unsafe.Pointer(t)),
 			uintptr(style|wsChild|wsVisible), uintptr(x), uintptr(y), uintptr(w), uintptr(h), hwnd, uintptr(id), hInstance, 0)
+		if ctrl != 0 {
+			font := panelFont
+			if id == panelHeader {
+				font = headerFont
+			}
+			procSendMessage.Call(ctrl, wmSetFont, font, 1)
+		}
 		return ctrl
 	}
-	createControl("Static", "OpenCode Remote", ssLeft, panelStatic, 18, 16, 400, 120)
-	createControl("Button", "复制配对码", bsPushButton, btnCopy, 18, 150, 120, 32)
-	createControl("Button", "重启 opencode", bsPushButton, btnRestart, 148, 150, 120, 32)
-	createControl("Button", "开机自启", bsPushButton, btnAuto, 278, 150, 120, 32)
-	createControl("Button", "刷新", bsPushButton, btnRefresh, 18, 194, 120, 32)
-	createControl("Button", "退出", bsPushButton, btnExit, 278, 194, 120, 32)
+	createControl("Static", "OpenCode Remote", ssLeft, panelHeader, 18, 12, 420, 30)
+	createControl("Static", "", ssLeft, panelStatic, 18, 50, 420, 122)
+	createControl("Static", "", 0x10, 0, 18, 178, 420, 2) // SS_ETCHEDHORZ
+	createControl("Button", "复制配对码", bsPushButton, btnCopy, 18, 198, 132, 34)
+	createControl("Button", "重启 opencode", bsPushButton, btnRestart, 162, 198, 132, 34)
+	createControl("Button", "开机自启", bsPushButton, btnAuto, 306, 198, 132, 34)
+	createControl("Button", "刷新", bsPushButton, btnRefresh, 18, 242, 132, 34)
+	createControl("Button", "退出", bsPushButton, btnExit, 306, 242, 132, 34)
 }
 
 func showPanel() {
 	if panelWnd == 0 {
 		panelClass, _ := syscall.UTF16PtrFromString("OcbridgePanelClass")
-		panelWnd = createWindow(panelClass, "OpenCode Remote", wsOverlappedWindow, 200, 200, 440, 270)
+		panelWnd = createWindow(panelClass, "OpenCode Remote · 控制面板", wsOverlappedWindow, 200, 200, 470, 310)
+		if panelWnd != 0 {
+			// 控件必须在窗口句柄返回后创建：WM_CREATE 时 panelWnd 尚未赋值。
+			buildPanel(panelWnd)
+		}
 	}
 	procShowWindow.Call(panelWnd, swShow)
 	procUpdateWindow.Call(panelWnd)
