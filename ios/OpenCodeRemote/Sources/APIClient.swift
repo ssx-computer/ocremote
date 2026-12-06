@@ -156,6 +156,12 @@ actor APIClient {
         return r.data
     }
 
+    /// 会话级表单列表：即使会话绑定到其它工作区，也能拿到该会话的 pending question。
+    func forms(sessionID: String) async throws -> [OCForm] {
+        let r: FormListResponse = try await run("GET", "api/session/\(sessionID)/form")
+        return r.data
+    }
+
     func replyForm(sessionID: String, formID: String, answer: [String: Any]) async throws {
         let body = try JSONSerialization.data(withJSONObject: ["answer": answer])
         try await runVoid("POST", "api/session/\(sessionID)/form/\(formID)/reply", body: body)
