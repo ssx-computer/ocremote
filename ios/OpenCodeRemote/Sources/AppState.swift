@@ -17,6 +17,9 @@ final class AppState: ObservableObject {
     // opencode 当前工作区与已知项目
     @Published var openCodeWorkspace: String?
     @Published var openCodeProjects: [OCProject] = []
+    // 文件页用户选择的工作区；所有工作区的浏览路径分别保存，切换 Tab 后恢复。
+    @Published var selectedWorkspace: String?
+    @Published var fileBrowserPaths: [String: String] = [:]
 
     // 正在流式输出的草稿（assistantMessageID → 累积文本）
     @Published var streamDrafts: [String: String] = [:]
@@ -88,6 +91,7 @@ final class AppState: ObservableObject {
         sessions = []
         openCodeWorkspace = nil
         openCodeProjects = []
+        selectedWorkspace = nil
         messagesBySession = [:]
         streamDrafts = [:]
         busySessions = []
@@ -208,7 +212,21 @@ final class AppState: ObservableObject {
     }
 
     func selectWorkspace(_ directory: String) {
-        openCodeWorkspace = directory
+        selectedWorkspace = directory
+    }
+
+    private func workspaceKey(_ directory: String) -> String {
+        var key = directory.replacingOccurrences(of: "\\", with: "/")
+        while key.count > 1 && key.hasSuffix("/") { key.removeLast() }
+        return key.lowercased()
+    }
+
+    func fileBrowserPath(for workspace: String) -> String {
+        fileBrowserPaths[workspaceKey(workspace)] ?? ""
+    }
+
+    func setFileBrowserPath(_ relative: String, for workspace: String) {
+        fileBrowserPaths[workspaceKey(workspace)] = relative
     }
 
     func refreshSessions(fireAndForget: Bool = false) async {
