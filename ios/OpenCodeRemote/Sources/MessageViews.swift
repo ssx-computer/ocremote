@@ -255,99 +255,13 @@ struct ReasoningView: View {
     }
 }
 
-// MARK: 轻量 Markdown 文本（代码块 + 代码字体 + 粗体）
+// MARK: Markdown 文本（完整块级解析见 MarkdownView.swift）
 
 struct MarkdownishText: View {
     let text: String
 
-    /// 拆出 ``` 代码块
-    private var segments: [Segment] {
-        var result: [Segment] = []
-        var current = ""
-        var inCode = false
-        var language = ""
-        for line in text.components(separatedBy: "\n") {
-            if line.hasPrefix("```") {
-                if inCode {
-                    result.append(.code(current, language))
-                    current = ""
-                    inCode = false
-                } else {
-                    if !current.isEmpty {
-                        result.append(.text(current))
-                        current = ""
-                    }
-                    inCode = true
-                    language = String(line.dropFirst(3)).trimmingCharacters(in: .whitespaces)
-                }
-            } else {
-                current += line + "\n"
-            }
-        }
-        if inCode {
-            result.append(.code(current, ""))
-        } else if !current.isEmpty {
-            result.append(.text(current))
-        }
-        return result
-    }
-
-    enum Segment {
-        case text(String)
-        case code(String, String)
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(segments.enumerated()), id: \.offset) { _, seg in
-                switch seg {
-                case .text(let t):
-                    Text(AttributedString(markdownish: t))
-                        .font(.body)
-                        .textSelection(.enabled)
-                case .code(let code, let lang):
-                    VStack(alignment: .leading, spacing: 0) {
-                        if !lang.isEmpty {
-                            Text(lang)
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 10)
-                                .padding(.top, 8)
-                        }
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            Text(code.trimmingCharacters(in: .whitespacesAndNewlines))
-                                .font(.system(.caption, design: .monospaced))
-                                .textSelection(.enabled)
-                                .padding(10)
-                        }
-                    }
-                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-            }
-        }
-    }
-}
-
-extension AttributedString {
-    init(markdownish raw: String) {
-        // 先转义 < > 以避免被当作 HTML；` **bold** ` `code`
-        var result = AttributedString()
-        var pattern: String
-        let escaped = raw
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-        pattern = escaped
-        // 用 Do try 解析基础 Markdown（行内代码、粗体）
-        if let parsed = try? AttributedString(
-            markdown: pattern,
-            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        ) {
-            result = parsed
-        } else {
-            result = AttributedString(escaped)
-        }
-        self = result
+        MarkdownView(text: text)
     }
 }
 
