@@ -205,7 +205,7 @@ struct FormOption: Codable, Identifiable {
     var id: String { value }
 }
 
-// MARK: - Location（工作区）
+// MARK: - Location / Project（opencode 工作区）
 
 struct LocationInfo: Codable {
     let directory: String
@@ -215,6 +215,17 @@ struct LocationInfo: Codable {
         let canonical: String?
     }
     let project: Project?
+}
+
+struct OCProject: Codable, Identifiable, Equatable {
+    let id: String
+    let canonical: String
+
+    var name: String {
+        let trimmed = canonical.replacingOccurrences(of: "\\", with: "/")
+        let last = trimmed.components(separatedBy: "/").filter { !$0.isEmpty }.last
+        return last ?? canonical
+    }
 }
 
 // MARK: - 桥接服务器模型
