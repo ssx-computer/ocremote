@@ -18,8 +18,15 @@
 
 ## 〇、IPA 已编译完成 ✅
 
-`ipa-download/OpenCodeRemote.ipa` 就是编译好的安装包（ad-hoc 签名，277 KB，**支持 iOS 15.0 及以上**）。
-也可从 GitHub Actions 下载：<https://github.com/ssx-computer/ocremote/actions/runs/47602350499>
+`ipa-download/OpenCodeRemote.ipa` 就是编译好的安装包（ad-hoc 签名，404 KB，**支持 iOS 15.0 及以上**，带自定义 App 图标）。
+也可从 GitHub Actions 下载：<https://github.com/ssx-computer/ocremote/actions/runs/47605358480>
+
+**v1.1 新增**：
+- ✅ 支持 opencode 的 `question` 工具（弹窗表单问答，支持单选/多选/文本/布尔/数字）
+- ✅ 会话工具栏「查看上下文」——展示 opencode 当前会话的完整上下文消息（可展开详情）
+- ✅ 模型选择器按厂商分组 + 彩色provider徽章（会话列表/聊天气泡也有彩色标注）
+- ✅ 新建会话可选择工作区（历史目录 + 手动输入绝对路径）
+- ✅ 自定义 App 图标（渐变 + 终端 `>_`）
 
 安装：AltStore / Sideloadly 侧载（免费 Apple ID 即可）；ad-hoc 签名有效期 7 天，到期重签或重新下载安装。首次安装需在 iPhone「设置 → 通用 → VPN与设备管理」中信任证书。
 
