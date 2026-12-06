@@ -7,21 +7,16 @@ struct SessionsView: View {
     @State private var newSessionSheet = false
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Group {
                 if app.sessions.isEmpty {
-                    ContentUnavailableView {
-                        Label("暂无会话", systemImage: "bubble.left.and.bubble.right")
-                    } description: {
-                        Text("点右上角 + 新建一个 opencode 会话")
-                    } actions: {
-                        Button("新建会话") { newSessionSheet = true }
-                            .buttonStyle(.borderedProminent)
+                    EmptyStateView(systemImage: "bubble.left.and.bubble.right", title: "暂无会话", message: "点右上角 + 新建一个 opencode 会话", actionTitle: "新建会话") {
+                        newSessionSheet = true
                     }
                 } else {
                     List {
                         ForEach(app.sessions) { session in
-                            NavigationLink(value: session) {
+                            NavigationLink(destination: ChatView(sessionID: session.id, sessionTitle: session.title)) {
                                 SessionRow(session: session)
                             }
                             .swipeActions {
@@ -39,9 +34,6 @@ struct SessionsView: View {
                 }
             }
             .navigationTitle("会话")
-            .navigationDestination(for: OCSession.self) { session in
-                ChatView(sessionID: session.id, sessionTitle: session.title)
-            }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -50,7 +42,7 @@ struct SessionsView: View {
                         Image(systemName: "plus")
                     }
                 }
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     if let dir = app.serverConfig?.directory {
                         Text((dir as NSString).lastPathComponent)
                             .font(.caption)
@@ -60,7 +52,6 @@ struct SessionsView: View {
             }
             .sheet(isPresented: $newSessionSheet) {
                 NewSessionSheet()
-                    .presentationDetents([.medium])
             }
             .task {
                 await app.refreshSessions()
@@ -87,7 +78,6 @@ struct SessionRow: View {
                 if app.busySessions.contains(session.id) {
                     Image(systemName: "ellipsis.bubble")
                         .foregroundStyle(.tint)
-                        .symbolEffect(.variableColor.iterative)
                 }
                 Text(session.title ?? "未命名会话")
                     .font(.body.weight(.medium))
@@ -153,7 +143,7 @@ struct NewSessionSheet: View {
     @State private var error: String?
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Form {
                 Section {
                     TextField("会话标题（可留空）", text: $title)
