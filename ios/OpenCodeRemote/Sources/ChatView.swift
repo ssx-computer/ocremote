@@ -9,6 +9,7 @@ struct ChatView: View {
 
     @State private var draft = ""
     @State private var showModelSheet = false
+    @State private var showContext = false
     @State private var models: [OCModel] = []
     @State private var agents: [OCAgent] = []
     @State private var currentModel: ModelRef?
@@ -76,6 +77,11 @@ struct ChatView: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button {
+                        showContext = true
+                    } label: {
+                        Label("查看上下文", systemImage: "doc.text.magnifyingglass")
+                    }
+                    Button {
                         loadModels()
                         showModelSheet = true
                     } label: {
@@ -94,6 +100,9 @@ struct ChatView: View {
                     Image(systemName: "slider.horizontal.3")
                 }
             }
+        }
+        .sheet(isPresented: $showContext) {
+            ContextView(sessionID: sessionID)
         }
         .sheet(isPresented: $showModelSheet) {
             ModelPickerSheet(models: models, onSelect: { model in
@@ -209,28 +218,56 @@ struct ModelPickerSheet: View {
     @State private var search = ""
 
     private var filtered: [OCModel] {
-        models.filter { search.isEmpty || $0.displayName.localizedCaseInsensitiveContains(search) }
+        models.filter { search.isEmpty || $0.displayName.localizedCaseInsensitiveContains(search) || ($0.providerID ?? "").localizedCaseInsensitiveContains(search) }
+    }
+
+    /// 按厂商分组（按厂商名字排序）
+    private var grouped: [(provider: String, models: [OCModel])] {
+        let dict = Dictionary(grouping: filtered) { $0.providerID ?? "其他" }
+        return dict.keys.sorted().map { (provider: $0, models: dict[$0]!) }
     }
 
     var body: some View {
         NavigationView {
             List {
-                ForEach(filtered) { model in
-                    Button {
-                        onSelect(model)
-                        dismiss()
-                    } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(model.displayName)
-                                .foregroundStyle(.primary)
-                            Text("\(model.providerID ?? "?") · \(model.modelID ?? model.id)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                ForEach(grouped, id: \.provider) { group in
+                    Section(header: HStack(spacing: 6) {
+                        ProviderBadge(provider: group.provider)
+                        Text(group.provider)
+                            .font(.caption.weight(.semibold))
+                        Text("\(group.models.count)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }) {
+                        ForEach(group.models) { model in
+                            Button {
+                                onSelect(model)
+                                dismiss()
+                            } label: {
+                                HStack(spacing: 8) {
+                                    ProviderBadge(provider: model.providerID ?? "", size: 8)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(model.displayName)
+                                            .foregroundStyle(.primary)
+                                            .font(.subheadline)
+                                        Text(model.modelID ?? model.id)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer()
+                                    if model.capabilities?.tools == true {
+                                        Image(systemName: "wrench.and.screwdriver")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
-            .searchable(text: $search, prompt: "搜索模型")
+            .searchable(text: $search, prompt: "搜索模型或厂商")
             .navigationTitle("选择模型")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -239,5 +276,50 @@ struct ModelPickerSheet: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - 厂商彩色徽章（类似 opencode 官方客户端的 provider 配色）
+
+enum ProviderTheme {
+    static func color(for provider: String) -> Color {
+        switch provider.lowercased() {
+        case "anthropic": .orange
+        case "openai": .green
+        case "openrouter": .purple
+        case "amd": .red
+        case "nvidia": .green
+        case "google", "google-vertex": .blue
+        case "deepseek": .indigo
+        case "ollama", "local": .teal
+        case "mistral": .orange
+        case "xai": .gray
+        case "moonshot", "kimi": .pink
+        default: .blue
+        }
+    }
+
+    static func icon(for provider: String) -> String {
+        switch provider.lowercased() {
+        case "anthropic": "a.circle.fill"
+        case "openai": "o.circle.fill"
+        case "openrouter": "network"
+        case "amd", "nvidia": "cpu.fill"
+        case "google", "google-vertex": "g.circle.fill"
+        case "deepseek": "d.circle.fill"
+        case "ollama", "local": "house.fill"
+        default: "circle.fill"
+        }
+    }
+}
+
+struct ProviderBadge: View {
+    let provider: String
+    var size: CGFloat = 12
+
+    var body: some View {
+        Image(systemName: ProviderTheme.icon(for: provider))
+            .font(.system(size: size))
+            .foregroundStyle(ProviderTheme.color(for: provider))
     }
 }
