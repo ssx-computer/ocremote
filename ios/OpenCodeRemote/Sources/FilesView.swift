@@ -1,134 +1,429 @@
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 
-// MARK: - 文件浏览器（浏览/阅读 PC 上的文件，包括 opencode 源码）
+// MARK: - 工作区文件浏览器（浏览 / 上传 / 下载 / 新建 txt）
 
 struct FilesView: View {
     @EnvironmentObject var app: AppState
 
     @State private var items: [FSItem] = []
-    @State private var pathStack: [String] = [] // 面包屑路径
+    @State private var currentRel = ""          // 相对工作区根目录，空字符串代表根
     @State private var loading = false
     @State private var error: String?
+    @State private var uploading = false
+    @State private var showImporter = false
+    @State private var showNewFile = false
+    @State private var shareURL: URL?
+    @State private var showShare = false
+    @State private var alertText = ""
+    @State private var showAlert = false
 
-    private var currentPath: String {
-        pathStack.joined()
+    private var workspace: String {
+        app.serverConfig?.directory ?? ""
+    }
+
+    private var currentAbs: String {
+        pathJoin(workspace, currentRel)
+    }
+
+    private var sortedItems: [FSItem] {
+        items.sorted { l, r in
+            if l.isDir != r.isDir { return l.isDir }
+            return displayName(l).localizedCaseInsensitiveCompare(displayName(r)) == .orderedAscending
+        }
     }
 
     var body: some View {
         NavigationView {
             Group {
-                if loading && items.isEmpty {
-                    ProgressView("读取目录…")
+                if workspace.isEmpty {
+                    EmptyStateView(systemImage: "folder.badge.questionmark", title: "尚未连接工作区", message: "连接电脑后会显示它的工作区目录。")
+                } else if loading && items.isEmpty {
+                    ProgressView("读取工作区…")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error {
+                } else if let error, items.isEmpty {
                     EmptyStateView(systemImage: "externaldrive.badge.exclamationmark", title: "读取失败", message: error, actionTitle: "重试") {
                         load()
                     }
                 } else {
                     List {
-                        if !pathStack.isEmpty {
+                        if !currentRel.isEmpty {
                             Section {
                                 Button {
-                                    pathStack.removeLast()
-                                    load()
+                                    goUp()
                                 } label: {
                                     Label("返回上级", systemImage: "arrow.up.backward")
                                         .foregroundStyle(.tint)
                                 }
                             }
                         }
-                        Section(pathStack.isEmpty ? "工作目录" : (pathStack.last as NSString?)?.lastPathComponent ?? "") {
-                            ForEach(items.sorted(by: { l, r in
-                                if l.isDir != r.isDir { return l.isDir }
-                                return l.path.localizedCaseInsensitiveCompare(r.path) == .orderedAscending
-                            })) { item in
-                                if item.isDir {
-                                    Button {
-                                        pathStack.append(item.path + (item.path.hasSuffix("/") || item.path.hasSuffix("\\") ? "" : "/"))
-                                        load()
-                                    } label: {
-                                        Label(item.path, systemImage: "folder.fill")
-                                            .foregroundStyle(.primary)
-                                    }
-                                } else {
-                                    NavigationLink {
-                                        FileViewerView(absPath: absPath(of: item))
-                                    } label: {
-                                        Label(item.path, systemImage: "doc.text")
-                                            .font(.subheadline)
-                                    }
-                                }
+
+                        Section {
+                            if sortedItems.isEmpty {
+                                Text("这个目录是空的")
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
                             }
+                            ForEach(sortedItems) { item in
+                                row(item)
+                            }
+                        } header: {
+                            Text(currentRel.isEmpty ? workspace : currentRel)
+                                .font(.caption.monospaced())
+                                .lineLimit(1)
+                                .truncationMode(.head)
                         }
                     }
                     .refreshable { load() }
                 }
             }
-            .navigationTitle("文件")
+            .navigationTitle(currentRel.isEmpty ? "工作区" : (currentRel as NSString).lastPathComponent)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Text(shortPath)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.head)
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Menu {
+                        Button {
+                            showImporter = true
+                        } label: {
+                            Label("上传文件", systemImage: "square.and.arrow.up")
+                        }
+                        Button {
+                            showNewFile = true
+                        } label: {
+                            Label("新建文本文件", systemImage: "doc.badge.plus")
+                        }
+                        Divider()
+                        Button {
+                            load()
+                        } label: {
+                            Label("刷新", systemImage: "arrow.clockwise")
+                        }
+                    } label: {
+                        if uploading {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "plus.circle")
+                        }
+                    }
+                    .disabled(uploading)
                 }
             }
             .task {
                 if items.isEmpty { load() }
             }
         }
-    }
-
-    private var shortPath: String {
-        let dir = app.serverConfig?.directory ?? ""
-        if currentPath.hasPrefix(dir) {
-            let rest = String(currentPath.dropFirst(dir.count))
-            return "…" + rest
+        .fileImporter(
+            isPresented: $showImporter,
+            allowedContentTypes: [.item],
+            allowsMultipleSelection: true
+        ) { result in
+            switch result {
+            case .success(let urls):
+                upload(urls)
+            case .failure(let err):
+                showOperationError(err.localizedDescription)
+            }
         }
-        return currentPath
+        .sheet(isPresented: $showNewFile) {
+            NewTextFileSheet(directory: currentAbs, existingNames: Set(items.map { displayName($0).lowercased() })) {
+                load()
+            }
+        }
+        .sheet(isPresented: $showShare) {
+            if let shareURL {
+                ActivityView(items: [shareURL])
+            }
+        }
+        .alert("操作失败", isPresented: $showAlert) {
+            Button("好") {}
+        } message: {
+            Text(alertText)
+        }
     }
 
-    private func absPath(of item: FSItem) -> String {
-        currentPath + item.path
+    @ViewBuilder
+    private func row(_ item: FSItem) -> some View {
+        if item.isDir {
+            Button {
+                currentRel = trimmedRelative(item.path)
+                items = []
+                load()
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "folder.fill")
+                        .foregroundStyle(.tint)
+                    Text(displayName(item))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } else {
+            NavigationLink {
+                FileViewerView(absPath: pathJoin(workspace, item.path), displayPath: trimmedRelative(item.path))
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: fileIcon(item))
+                        .foregroundStyle(.secondary)
+                    Text(displayName(item))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                }
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                Button {
+                    download(item)
+                } label: {
+                    Label("下载", systemImage: "square.and.arrow.down")
+                }
+                .tint(.blue)
+            }
+        }
+    }
+
+    private func displayName(_ item: FSItem) -> String {
+        trimmedRelative(item.path).components(separatedBy: "/").last ?? item.path
+    }
+
+    private func fileIcon(_ item: FSItem) -> String {
+        let name = displayName(item).lowercased()
+        if name.hasSuffix(".swift") { return "swift" }
+        if name.hasSuffix(".md") { return "doc.richtext" }
+        if name.hasSuffix(".json") || name.hasSuffix(".yaml") || name.hasSuffix(".yml") { return "curlybraces" }
+        if name.hasSuffix(".png") || name.hasSuffix(".jpg") || name.hasSuffix(".jpeg") || name.hasSuffix(".gif") { return "photo" }
+        if name.hasSuffix(".zip") || name.hasSuffix(".ipa") { return "archivebox" }
+        return "doc.text"
+    }
+
+    private func goUp() {
+        var parts = trimmedRelative(currentRel).components(separatedBy: "/").filter { !$0.isEmpty }
+        if !parts.isEmpty { parts.removeLast() }
+        currentRel = parts.joined(separator: "/")
+        items = []
+        load()
     }
 
     private func load() {
-        guard let api = app.api else { return }
+        guard let api = app.api, !workspace.isEmpty else {
+            if workspace.isEmpty {
+                error = "尚未连接电脑工作区"
+            }
+            return
+        }
         loading = true
         error = nil
-        let path = currentPath.isEmpty ? (app.serverConfig?.directory ?? "") : currentPath
+        let path = currentAbs
         Task {
             do {
                 let list = try await api.listDir(path: path)
-                items = list
-                loading = false
+                await MainActor.run {
+                    items = list
+                    loading = false
+                }
             } catch {
-                self.error = error.localizedDescription
-                loading = false
+                await MainActor.run {
+                    self.error = error.localizedDescription
+                    loading = false
+                }
+            }
+        }
+    }
+
+    private func upload(_ urls: [URL]) {
+        guard let api = app.api, !urls.isEmpty else { return }
+        let destDir = currentAbs
+        var used = Set(items.map { displayName($0).lowercased() })
+        uploading = true
+        Task {
+            var failures: [String] = []
+            for url in urls {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                do {
+                    // 限制单文件 100MB，避免手机内存被直接打爆。
+                    let values = try url.resourceValues(forKeys: [.fileSizeKey])
+                    if let size = values.fileSize, size > 100 * 1024 * 1024 {
+                        throw NSError(domain: "OCRemote", code: 1, userInfo: [NSLocalizedDescriptionKey: "文件超过 100MB"])
+                    }
+                    let data = try Data(contentsOf: url, options: .mappedIfSafe)
+                    let name = uniqueName(url.lastPathComponent.isEmpty ? "未命名文件" : url.lastPathComponent, used: &used)
+                    try await api.writeFile(absPath: pathJoin(destDir, name), data: data)
+                } catch {
+                    failures.append("\(url.lastPathComponent): \(error.localizedDescription)")
+                }
+            }
+            await MainActor.run {
+                uploading = false
+                load()
+                if !failures.isEmpty {
+                    alertText = failures.joined(separator: "\n")
+                    showAlert = true
+                }
+            }
+        }
+    }
+
+    private func download(_ item: FSItem) {
+        guard let api = app.api else { return }
+        let abs = pathJoin(workspace, item.path)
+        Task {
+            do {
+                let data = try await api.readFileData(absPath: abs)
+                let url = try makeDownloadFile(name: displayName(item), data: data)
+                await MainActor.run {
+                    shareURL = url
+                    showShare = true
+                }
+            } catch {
+                await MainActor.run {
+                    showOperationError("下载失败：\(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
+    private func showOperationError(_ message: String) {
+        alertText = message
+        showAlert = true
+    }
+
+    private func uniqueName(_ raw: String, used: inout Set<String>) -> String {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !used.contains(name.lowercased()) {
+            used.insert(name.lowercased())
+            return name
+        }
+        let ns = name as NSString
+        let ext = ns.pathExtension
+        let base = ext.isEmpty ? name : ns.deletingPathExtension
+        var index = 2
+        while true {
+            let candidate = ext.isEmpty ? "\(base) \(index)" : "\(base) \(index).\(ext)"
+            if !used.contains(candidate.lowercased()) {
+                used.insert(candidate.lowercased())
+                return candidate
+            }
+            index += 1
+        }
+    }
+}
+
+// MARK: - 新建文本文件
+
+struct NewTextFileSheet: View {
+    @EnvironmentObject var app: AppState
+    @Environment(\.dismiss) private var dismiss
+
+    let directory: String
+    let existingNames: Set<String>
+    let onCreated: () -> Void
+
+    @State private var name = "新建文本.txt"
+    @State private var content = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(header: Text("文件名")) {
+                    TextField("文件名", text: $name)
+                        .autocapitalization(.none)
+                }
+                Section(header: Text("内容（可留空）")) {
+                    TextEditor(text: $content)
+                        .frame(minHeight: 180)
+                        .font(.system(.body, design: .monospaced))
+                }
+                if let error {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+            .navigationTitle("新建文本文件")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        create()
+                    } label: {
+                        if busy { ProgressView() } else { Text("创建") }
+                    }
+                    .disabled(busy)
+                }
+            }
+        }
+    }
+
+    private func create() {
+        guard let api = app.api else {
+            error = "尚未连接"
+            return
+        }
+        var fileName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if fileName.isEmpty { fileName = "新建文本.txt" }
+        if !fileName.lowercased().hasSuffix(".txt") { fileName += ".txt" }
+        if fileName.contains("/") || fileName.contains("\\") {
+            error = "文件名不能包含路径分隔符"
+            return
+        }
+        if existingNames.contains(fileName.lowercased()) {
+            error = "同名文件已存在"
+            return
+        }
+        busy = true
+        error = nil
+        let abs = pathJoin(directory, fileName)
+        let data = Data(content.utf8)
+        Task {
+            do {
+                try await api.writeFile(absPath: abs, data: data)
+                await MainActor.run {
+                    busy = false
+                    onCreated()
+                    dismiss()
+                }
+            } catch {
+                await MainActor.run {
+                    busy = false
+                    self.error = error.localizedDescription
+                }
             }
         }
     }
 }
 
-// MARK: - 文件查看器（文本/代码）
+// MARK: - 文件查看器（文本/代码，带下载）
 
 struct FileViewerView: View {
     @EnvironmentObject var app: AppState
     let absPath: String
+    let displayPath: String
 
+    @State private var data: Data?
     @State private var content: String?
+    @State private var binary = false
     @State private var loading = true
     @State private var error: String?
     @State private var showLineNumbers = true
+    @State private var shareURL: URL?
+    @State private var showShare = false
+    @State private var alertText = ""
+    @State private var showAlert = false
 
     private var lines: [String] {
         (content ?? "").components(separatedBy: "\n")
     }
 
     private var fileName: String {
-        (absPath as NSString).lastPathComponent
+        (displayPath as NSString).lastPathComponent
     }
 
     var body: some View {
@@ -138,6 +433,24 @@ struct FileViewerView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let error {
                 EmptyStateView(systemImage: "doc.badge.ellipsis", title: "无法读取", message: error)
+            } else if binary {
+                VStack(spacing: 14) {
+                    Image(systemName: "doc.zipper")
+                        .font(.system(size: 46))
+                        .foregroundStyle(.secondary)
+                    Text("二进制文件")
+                        .font(.headline)
+                    Text(ByteCountFormatter.string(fromByteCount: Int64(data?.count ?? 0), countStyle: .file))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button {
+                        export()
+                    } label: {
+                        Label("下载文件", systemImage: "square.and.arrow.down")
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView([.horizontal, .vertical]) {
                     HStack(alignment: .top, spacing: 0) {
@@ -170,24 +483,106 @@ struct FileViewerView: View {
         .navigationTitle(fileName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Toggle("行号", isOn: $showLineNumbers)
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Menu {
+                    if !binary && content != nil {
+                        Button {
+                            showLineNumbers.toggle()
+                        } label: {
+                            Label(showLineNumbers ? "隐藏行号" : "显示行号", systemImage: "number")
+                        }
+                    }
+                    Button {
+                        export()
+                    } label: {
+                        Label("下载 / 分享", systemImage: "square.and.arrow.up")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
             }
         }
         .task { load() }
+        .sheet(isPresented: $showShare) {
+            if let shareURL {
+                ActivityView(items: [shareURL])
+            }
+        }
+        .alert("操作失败", isPresented: $showAlert) {
+            Button("好") {}
+        } message: {
+            Text(alertText)
+        }
     }
 
     private func load() {
         guard let api = app.api else { return }
         Task {
             do {
-                let text = try await api.readTextFile(absPath: absPath)
-                content = String(text.prefix(2_000_000))
-                loading = false
+                let fileData = try await api.readFileData(absPath: absPath)
+                let text = String(data: fileData, encoding: .utf8)
+                await MainActor.run {
+                    data = fileData
+                    content = text.map { String($0.prefix(2_000_000)) }
+                    binary = text == nil
+                    loading = false
+                }
             } catch {
-                self.error = error.localizedDescription
-                loading = false
+                await MainActor.run {
+                    self.error = error.localizedDescription
+                    loading = false
+                }
             }
         }
     }
+
+    private func export() {
+        guard let data else { return }
+        do {
+            let url = try makeDownloadFile(name: fileName, data: data)
+            shareURL = url
+            showShare = true
+        } catch {
+            alertText = "创建临时文件失败：\(error.localizedDescription)"
+            showAlert = true
+        }
+    }
+}
+
+// MARK: - 分享面板（iOS 15）
+
+struct ActivityView: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+
+// MARK: - 路径工具
+
+func pathJoin(_ base: String, _ relative: String) -> String {
+    var b = base.replacingOccurrences(of: "\\", with: "/")
+    var r = relative.replacingOccurrences(of: "\\", with: "/")
+    while b.count > 1 && b.hasSuffix("/") { b.removeLast() }
+    while r.hasPrefix("/") { r.removeFirst() }
+    return r.isEmpty ? b : b + "/" + r
+}
+
+func trimmedRelative(_ raw: String) -> String {
+    var s = raw.replacingOccurrences(of: "\\", with: "/")
+    while s.hasPrefix("/") { s.removeFirst() }
+    while s.hasSuffix("/") { s.removeLast() }
+    return s
+}
+
+func makeDownloadFile(name: String, data: Data) throws -> URL {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("OCRemoteDownloads", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: nil)
+    let safeName = (name as NSString).lastPathComponent
+    let url = dir.appendingPathComponent(safeName.isEmpty ? "download" : safeName)
+    try data.write(to: url, options: .atomic)
+    return url
 }
