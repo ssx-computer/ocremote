@@ -21,9 +21,14 @@
 `ipa-download/OpenCodeRemote.ipa` 就是编译好的安装包（ad-hoc 签名，**支持 iOS 15.0 及以上**，带自定义 App 图标）。
 也可从 GitHub Actions 下载：<https://github.com/ssx-computer/ocremote/actions/runs/47629179833>
 
+**v1.5 修正**：
+- ✅ 文件页根目录改为 **opencode 自己的当前工作区**（`GET /api/location`），不再使用 ocbridge 启动目录
+- ✅ 支持在 opencode 已知项目/工作区之间切换（`GET /api/project`）
+- ✅ 所有文件操作都带 `location[directory]`，目录项路径不会出现错误的 `..\` 相对路径
+
 **v1.4 更新**：
 - ✅ `ocbridge.exe` 退出时按实际 opencode service PID 调用 Win32 `TerminateProcess`，opencode 不再残留
-- ✅ 文件页改为工作区浏览器：根目录固定为 bridge 工作区，目录可逐级浏览
+- ✅ 文件页改为工作区浏览器，目录可逐级浏览
 - ✅ 支持上传任意文件（原始字节写入）、下载/分享文件、新建 txt（可带初始内容），上传自动避让同名文件
 
 **v1.3 修复**：
