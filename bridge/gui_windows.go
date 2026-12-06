@@ -109,9 +109,13 @@ const (
 	lrLoadFromFile = 0x0010
 
 	mbOK            = 0x00000000
+	mbYesNo         = 0x00000004
 	mbIconError     = 0x00000010
+	mbIconQuestion  = 0x00000020
 	mbIconInfo      = 0x00000040
+	mbDefButton2    = 0x00000100
 	mbSetForeground = 0x00010000
+	idYes           = 6
 
 	cfUnicodeText = 13
 	gmemMoveable  = 0x0002
@@ -389,11 +393,7 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 			updateTray()
 			updatePanel()
 		case menuExit, btnExit:
-			if app != nil && app.onExit != nil {
-				app.onExit()
-			}
-			removeTrayIcon()
-			procPostQuitMessage.Call(0)
+			exitGUI(hwnd)
 		}
 		return 0
 
@@ -522,12 +522,21 @@ func handleCommand(cmd int32, hwnd uintptr) {
 		enabled, _ := isAutostartEnabled()
 		_ = setAutostart(!enabled, currentDir())
 	case menuExit, btnExit:
-		if app != nil && app.onExit != nil {
-			app.onExit()
-		}
-		removeTrayIcon()
-		procPostQuitMessage.Call(0)
+		exitGUI(hwnd)
 	}
+}
+
+func exitGUI(hwnd uintptr) {
+	answer := messageBox(hwnd, "确定退出 OpenCode Remote 吗？\n退出后手机将无法连接。", "OpenCode Remote",
+		mbYesNo|mbIconQuestion|mbDefButton2|mbSetForeground)
+	if answer != idYes {
+		return
+	}
+	if app != nil && app.onExit != nil {
+		app.onExit()
+	}
+	removeTrayIcon()
+	procPostQuitMessage.Call(0)
 }
 
 func addTrayIcon() {
