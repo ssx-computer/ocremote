@@ -15,18 +15,14 @@ struct FilesView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Group {
                 if loading && items.isEmpty {
                     ProgressView("读取目录…")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let error {
-                    ContentUnavailableView {
-                        Label("读取失败", systemImage: "externaldrive.badge.exclamationmark")
-                    } description: {
-                        Text(error)
-                    } actions: {
-                        Button("重试") { load() }
+                    EmptyStateView(systemImage: "externaldrive.badge.exclamationmark", title: "读取失败", message: error, actionTitle: "重试") {
+                        load()
                     }
                 } else {
                     List {
@@ -71,7 +67,7 @@ struct FilesView: View {
             .navigationTitle("文件")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Text(shortPath)
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
@@ -141,11 +137,7 @@ struct FileViewerView: View {
                 ProgressView("读取文件…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let error {
-                ContentUnavailableView {
-                    Label("无法读取", systemImage: "doc.badge.ellipsis")
-                } description: {
-                    Text(error)
-                }
+                EmptyStateView(systemImage: "doc.badge.ellipsis", title: "无法读取", message: error)
             } else {
                 ScrollView([.horizontal, .vertical]) {
                     HStack(alignment: .top, spacing: 0) {
