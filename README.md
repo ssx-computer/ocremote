@@ -22,8 +22,9 @@
 也可从 GitHub Actions 下载：<https://github.com/ssx-computer/ocremote/actions/runs/47629179833>
 
 **v1.5 修正**：
-- ✅ 文件页根目录改为 **opencode 自己的当前工作区**（`GET /api/location`），不再使用 ocbridge 启动目录
-- ✅ 支持在 opencode 已知项目/工作区之间切换（`GET /api/project`）
+- ✅ 文件页使用 **opencode 自己的工作区**（`GET /api/location`），不再使用 ocbridge 启动目录
+- ✅ 工作区选择器列出 **opencode 全部项目 + 各会话工作区**（`/api/project` + `/api/session`），由用户选择
+- ✅ 每个工作区单独记住浏览路径；切换到其它 Tab 再切回，仍停留在之前的目录
 - ✅ 所有文件操作都带 `location[directory]`，目录项路径不会出现错误的 `..\` 相对路径
 
 **v1.4 更新**：
