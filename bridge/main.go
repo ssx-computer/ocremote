@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"time"
 )
 
@@ -153,12 +154,15 @@ func main() {
 		}
 	}()
 
+	var shutdownOnce sync.Once
 	shutdown := func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer cancel()
-		srv.shutdown(ctx)
-		oc.stop()
-		fmt.Println("ocbridge 已退出")
+		shutdownOnce.Do(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			srv.shutdown(ctx)
+			oc.stop()
+			fmt.Println("ocbridge 已退出")
+		})
 	}
 
 	// 6. GUI 模式：托盘 + 控制面板，消息循环阻塞在这里。
@@ -170,6 +174,8 @@ func main() {
 			dir:    dir,
 			onExit: shutdown,
 		})
+		// 无论消息循环是正常退出、窗口销毁还是异常返回，都清理 opencode 进程树。
+		shutdown()
 		if err != nil {
 			fatal("GUI 运行失败: %v", err)
 		}
