@@ -24,6 +24,8 @@ final class AppState: ObservableObject {
 
     // 待回答的表单（question 工具）
     @Published var activeForms: [OCForm] = []
+    @Published var formError: String?
+    @Published var submittingForms: Set<String> = []
 
     var api: APIClient?
     private var sse: SSEClient?
@@ -50,6 +52,7 @@ final class AppState: ObservableObject {
                 self.connectionState = .connected
                 self.startSSE(client: client)
                 await self.refreshSessions()
+                await self.pollForms()
             } catch {
                 self.connectionState = .disconnected
                 self.serverError = error.localizedDescription
@@ -79,6 +82,8 @@ final class AppState: ObservableObject {
         busySessions = []
         activePermissions = []
         activeForms = []
+        formError = nil
+        submittingForms = []
         connectionState = .idle
     }
 
@@ -96,6 +101,7 @@ final class AppState: ObservableObject {
                     self?.serverError = nil
                     await self?.refreshSessions()
                 }
+                await self?.pollForms()
             }
         }
         stream.onDisconnected = { [weak self] in
@@ -113,9 +119,9 @@ final class AppState: ObservableObject {
         stream.start()
         sse = stream
 
-        // 权限轮询（SSE 没有可靠权限事件时兜底）
+        // 权限轮询 + question 表单兜底（正常由 SSE 实时驱动）
         pollTimer?.invalidate()
-        pollTimer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 await self?.pollPermissions()
                 await self?.pollForms()
@@ -152,6 +158,22 @@ final class AppState: ObservableObject {
             busySessions.remove(sid)
             refreshMessages(sessionID: sid)
             Task { await self.refreshSessions(fireAndForget: true) }
+
+        case "form.created":
+            // question 工具的真实事件结构：data.form 即完整 FormInfo。
+            // 直接入列，不必等待下一次轮询。
+            if let form = data?.form {
+                activeForms.removeAll { $0.id == form.id }
+                activeForms.append(form)
+                formError = nil
+            }
+
+        case "form.replied", "form.cancelled":
+            if let id = data?.id {
+                activeForms.removeAll { $0.id == id }
+                submittingForms.remove(id)
+            }
+            if !sid.isEmpty { refreshMessages(sessionID: sid) }
 
         default:
             break
@@ -221,18 +243,50 @@ final class AppState: ObservableObject {
         guard let api, connectionState == .connected else { return }
         do {
             let forms = try await api.forms()
+            // 不覆盖正在提交的事件状态；服务端是唯一事实来源。
             activeForms = forms
+            if forms.isEmpty { formError = nil }
         } catch {
-            // 静默
+            // 保留已有表单，避免一次网络抖动把用户正在回答的问题弄丢。
+            if !activeForms.isEmpty {
+                formError = "问题同步失败：\(error.localizedDescription)"
+            }
         }
     }
 
-    /// 回答表单（question 工具）
+    func refreshForms() async {
+        await pollForms()
+    }
+
+    /// 回答表单（question 工具）。成功后才移除，失败时保留答案并显示错误。
     func replyForm(_ form: OCForm, answers: [String: Any]) {
-        activeForms.removeAll { $0.id == form.id }
-        guard let api else { return }
+        guard let api, !submittingForms.contains(form.id) else { return }
+        submittingForms.insert(form.id)
+        formError = nil
         Task {
-            try? await api.replyForm(sessionID: form.sessionID, formID: form.id, answer: answers)
+            do {
+                try await api.replyForm(sessionID: form.sessionID, formID: form.id, answer: answers)
+                activeForms.removeAll { $0.id == form.id }
+                refreshMessages(sessionID: form.sessionID)
+            } catch {
+                formError = "回答提交失败：\(error.localizedDescription)"
+            }
+            submittingForms.remove(form.id)
+            await pollForms()
+        }
+    }
+
+    func cancelForm(_ form: OCForm) {
+        guard let api else { return }
+        formError = nil
+        Task {
+            do {
+                try await api.cancelForm(sessionID: form.sessionID, formID: form.id)
+                activeForms.removeAll { $0.id == form.id }
+                refreshMessages(sessionID: form.sessionID)
+            } catch {
+                formError = "取消问题失败：\(error.localizedDescription)"
+            }
             await pollForms()
         }
     }
