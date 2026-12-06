@@ -140,9 +140,9 @@ struct FSListResponse: Codable {
 
 struct FSItem: Codable, Identifiable, Equatable {
     let path: String
-    let type: String // file | dir
+    let type: String // file | directory（旧版本可能返回 dir）
     var id: String { path }
-    var isDir: Bool { type == "dir" }
+    var isDir: Bool { type == "directory" || type == "dir" }
 }
 
 struct PermissionListResponse: Codable {
