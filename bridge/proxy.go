@@ -13,7 +13,7 @@ import (
 func (s *bridgeServer) proxyToOpencode(w http.ResponseWriter, r *http.Request) {
 	pw := s.oc.currentPassword()
 
-	target := &url.URL{Scheme: "http", Host: fmt.Sprintf("127.0.0.1:%d", s.oc.opts.Port)}
+	target := &url.URL{Scheme: "http", Host: fmt.Sprintf("127.0.0.1:%d", s.oc.port())}
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
