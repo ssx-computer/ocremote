@@ -185,6 +185,11 @@ actor APIClient {
         try await run("GET", "api/location")
     }
 
+    /// opencode 已知的项目/工作区目录。
+    func projects() async throws -> [OCProject] {
+        try await run("GET", "api/project")
+    }
+
     func permissionRequests() async throws -> [PermissionRequest] {
         let r: PermissionListResponse = try await run("GET", "api/permission/request")
         return r.data
@@ -197,15 +202,26 @@ actor APIClient {
 
     // MARK: 文件系统
 
-    func listDir(path: String) async throws -> [FSItem] {
-        let r: FSListResponse = try await run("GET", "api/fs/list", query: [URLQueryItem(name: "path", value: path)])
+    func listDir(path: String, location: String) async throws -> [FSItem] {
+        var query = [URLQueryItem(name: "path", value: path)]
+        // 不带 location 时，opencode 返回的是相对于它当前目录的路径（可能含 ..\）。
+        if !location.isEmpty {
+            query.append(URLQueryItem(name: "location[directory]", value: location))
+        }
+        let r: FSListResponse = try await run("GET", "api/fs/list", query: query)
         return r.data
     }
 
-    func readFileData(absPath: String) async throws -> Data {
+    func readFileData(absPath: String, location: String) async throws -> Data {
         // /api/fs/read/<路径>：路径整体放进 URL path。
         let encoded = absPath.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "/").union(.alphanumerics)) ?? absPath
-        guard let url = URL(string: baseURL.absoluteString + "/api/fs/read/" + encoded) else {
+        guard var comps = URLComponents(string: baseURL.absoluteString + "/api/fs/read/" + encoded) else {
+            throw APIError.server(status: 0, message: "非法路径")
+        }
+        if !location.isEmpty {
+            comps.queryItems = [URLQueryItem(name: "location[directory]", value: location)]
+        }
+        guard let url = comps.url else {
             throw APIError.server(status: 0, message: "非法路径")
         }
         var req = URLRequest(url: url)
@@ -217,16 +233,20 @@ actor APIClient {
         return data
     }
 
-    func readTextFile(absPath: String) async throws -> String {
-        let data = try await readFileData(absPath: absPath)
+    func readTextFile(absPath: String, location: String) async throws -> String {
+        let data = try await readFileData(absPath: absPath, location: location)
         return String(data: data, encoding: .utf8) ?? "（非 UTF-8 文本文件，无法预览）"
     }
 
     /// 写入原始字节（文本、图片、任意文件相同）。
     /// opencode 的接口：POST /api/experimental/fs/write?path=<绝对或相对路径>
-    func writeFile(absPath: String, data: Data) async throws {
+    func writeFile(absPath: String, data: Data, location: String) async throws {
         var comps = URLComponents(url: baseURL.appendingPathComponent("api/experimental/fs/write"), resolvingAgainstBaseURL: false)!
-        comps.queryItems = [URLQueryItem(name: "path", value: absPath)]
+        var query = [URLQueryItem(name: "path", value: absPath)]
+        if !location.isEmpty {
+            query.append(URLQueryItem(name: "location[directory]", value: location))
+        }
+        comps.queryItems = query
         var req = URLRequest(url: comps.url!)
         req.httpMethod = "POST"
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
