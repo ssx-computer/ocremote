@@ -10,7 +10,7 @@ struct MainTabView: View {
             SessionsView()
                 .tabItem { Label("会话", systemImage: "bubble.left.and.bubble.right") }
             FilesView()
-                .tabItem { Label("文件", systemImage: "folder") }
+                .tabItem { Label("工作区", systemImage: "folder") }
             SettingsView()
                 .tabItem { Label("设置", systemImage: "gearshape") }
         }
