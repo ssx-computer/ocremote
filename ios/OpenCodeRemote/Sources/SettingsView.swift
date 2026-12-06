@@ -7,7 +7,7 @@ struct SettingsView: View {
     @State private var confirmDisconnect = false
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Form {
                 Section("电脑") {
                     LabeledRow(label: "名称", value: app.serverConfig?.name ?? "-")
