@@ -43,6 +43,7 @@
 		B000000000000000000000F /* EmptyStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyStateView.swift; sourceTree = "<group>"; };
 		B0000000000000000000010 /* FormViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormViews.swift; sourceTree = "<group>"; };
 		B0000000000000000000011 /* ContextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContextView.swift; sourceTree = "<group>"; };
+		B0000000000000000000012 /* MarkdownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownView.swift; sourceTree = "<group>"; };
 		A1000000000000000000020 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A1000000000000000000011 /* OpenCodeRemote.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenCodeRemote.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -85,6 +86,7 @@
 				B000000000000000000000F /* EmptyStateView.swift */,
 				B0000000000000000000010 /* FormViews.swift */,
 				B0000000000000000000011 /* ContextView.swift */,
+				B0000000000000000000012 /* MarkdownView.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -172,6 +174,7 @@
 		A1000000000000000000022 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000020 /* Assets.xcassets */; };
 		C0000000000000000000010 /* FormViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000010 /* FormViews.swift */; };
 		C0000000000000000000011 /* ContextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000011 /* ContextView.swift */; };
+		C0000000000000000000012 /* MarkdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000012 /* MarkdownView.swift */; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -196,6 +199,7 @@
 				C000000000000000000000F /* EmptyStateView.swift in Sources */,
 				C0000000000000000000010 /* FormViews.swift in Sources */,
 				C0000000000000000000011 /* ContextView.swift in Sources */,
+				C0000000000000000000012 /* MarkdownView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
