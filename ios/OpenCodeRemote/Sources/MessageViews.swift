@@ -100,7 +100,6 @@ struct StreamingBubble: View {
                     Image(systemName: "sparkles")
                         .font(.caption)
                         .foregroundStyle(.tint)
-                        .symbolEffect(.pulse)
                     Text("正在生成…")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -125,7 +124,6 @@ struct TypingBubble: View {
                     Circle()
                         .fill(Color(.systemGray2))
                         .frame(width: 8, height: 8)
-                        .symbolEffect(.variableColor.iterative)
                 }
             }
             .padding(.horizontal, 14)
@@ -173,13 +171,12 @@ struct ToolPartView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(.snappy) { expanded.toggle() }
+                withAnimation(.easeInOut) { expanded.toggle() }
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: statusIcon.0)
                         .foregroundStyle(statusIcon.1)
                         .font(.subheadline)
-                        .symbolEffect(.pulse, isActive: part.state?.status == "running" || part.state?.status == "streaming")
                     Text(part.name ?? part.id ?? "工具")
                         .font(.subheadline.monospaced().weight(.medium))
                         .lineLimit(1)
@@ -238,7 +235,7 @@ struct ReasoningView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Button {
-                withAnimation(.snappy) { expanded.toggle() }
+                withAnimation(.easeInOut) { expanded.toggle() }
             } label: {
                 Label("思考过程", systemImage: "brain.head.profile")
                     .font(.caption.weight(.medium))
