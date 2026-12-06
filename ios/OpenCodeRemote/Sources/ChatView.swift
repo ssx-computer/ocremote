@@ -48,14 +48,13 @@ struct ChatView: View {
                     .padding(.horizontal, 14)
                     .padding(.top, 12)
                 }
-                .scrollDismissesKeyboard(.interactively)
-                .defaultScrollAnchor(.bottom)
-                .onChange(of: messages.count) { _, _ in
+                .onChange(of: messages.count) { _ in
                     if autoScroll { withAnimation { proxy.scrollTo("bottom") } }
                 }
-                .onChange(of: app.streamDrafts) { _, _ in
+                .onChange(of: app.streamDrafts) { _ in
                     if autoScroll { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
+                .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
                 .onTapGesture { composerFocused = false }
             }
 
@@ -100,7 +99,6 @@ struct ChatView: View {
             ModelPickerSheet(models: models, onSelect: { model in
                 switchModel(model)
             })
-            .presentationDetents([.medium, .large])
         }
         .task {
             app.refreshMessages(sessionID: sessionID)
@@ -165,9 +163,8 @@ struct ComposerBar: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            TextField(isBusy ? "opencode 正在工作…" : "输入消息…", text: $text, axis: .vertical)
+            TextField(isBusy ? "opencode 正在工作…" : "输入消息…", text: $text)
                 .textFieldStyle(.plain)
-                .lineLimit(1...6)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -175,6 +172,7 @@ struct ComposerBar: View {
                 .onSubmit {
                     if !text.isEmpty && !isBusy { onSend() }
                 }
+                .disabled(isBusy)
 
             if isBusy {
                 Button(action: onInterrupt) {
@@ -215,7 +213,7 @@ struct ModelPickerSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             List {
                 ForEach(filtered) { model in
                     Button {
