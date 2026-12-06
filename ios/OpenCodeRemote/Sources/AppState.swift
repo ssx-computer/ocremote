@@ -30,6 +30,10 @@ final class AppState: ObservableObject {
     var api: APIClient?
     private var sse: SSEClient?
     private var pollTimer: Timer?
+    // 表单同步的并发保护：防止旧轮询结果覆盖刚到的 form.created 事件。
+    private var formsRevision = 0
+    private var formsPollSeq = 0
+    private var focusedSessionID: String?
 
     enum ConnState: Equatable {
         case idle, connecting, connected, disconnected
@@ -163,6 +167,7 @@ final class AppState: ObservableObject {
             // question 工具的真实事件结构：data.form 即完整 FormInfo。
             // 直接入列，不必等待下一次轮询。
             if let form = data?.form {
+                formsRevision += 1
                 activeForms.removeAll { $0.id == form.id }
                 activeForms.append(form)
                 formError = nil
@@ -170,6 +175,7 @@ final class AppState: ObservableObject {
 
         case "form.replied", "form.cancelled":
             if let id = data?.id {
+                formsRevision += 1
                 activeForms.removeAll { $0.id == id }
                 submittingForms.remove(id)
             }
@@ -241,17 +247,54 @@ final class AppState: ObservableObject {
 
     private func pollForms() async {
         guard let api, connectionState == .connected else { return }
+        formsPollSeq += 1
+        let sequence = formsPollSeq
+        let revisionAtStart = formsRevision
+
+        // /api/form 只覆盖 bridge 当前工作目录；会话绑定到其它工作区时它返回空。
+        // 因此必须同时查询会话级 /api/session/{id}/form。
+        var collected: [OCForm] = []
         do {
-            let forms = try await api.forms()
-            // 不覆盖正在提交的事件状态；服务端是唯一事实来源。
-            activeForms = forms
-            if forms.isEmpty { formError = nil }
+            collected = try await api.forms()
         } catch {
-            // 保留已有表单，避免一次网络抖动把用户正在回答的问题弄丢。
-            if !activeForms.isEmpty {
-                formError = "问题同步失败：\(error.localizedDescription)"
+            // 全局接口失败不致命，会话级接口仍可继续。
+        }
+
+        var sessionIDs = Set(activeForms.map(\.sessionID))
+        if let focusedSessionID { sessionIDs.insert(focusedSessionID) }
+        var failedSessions = Set<String>()
+        for sid in sessionIDs {
+            do {
+                let sessionForms = try await api.forms(sessionID: sid)
+                collected.removeAll { $0.sessionID == sid }
+                collected.append(contentsOf: sessionForms)
+            } catch {
+                // 保留该会话已有表单，等下一轮再试。
+                failedSessions.insert(sid)
             }
         }
+
+        guard sequence == formsPollSeq else { return }
+
+        // 请求发出后 SSE 又改了状态：以事件结果为准，绝不能用旧轮询覆盖。
+        let revisionChanged = revisionAtStart != formsRevision
+        if revisionChanged || !failedSessions.isEmpty {
+            let ids = Set(collected.map(\.id))
+            for local in activeForms where !ids.contains(local.id) {
+                if revisionChanged || failedSessions.contains(local.sessionID) {
+                    collected.append(local)
+                }
+            }
+        }
+
+        // 去重时保留顺序，避免同一个 form 重复入列。
+        var seen = Set<String>()
+        activeForms = collected.filter { seen.insert($0.id).inserted }
+        if activeForms.isEmpty { formError = nil }
+    }
+
+    func setFocusedSession(_ id: String?) {
+        focusedSessionID = id
     }
 
     func refreshForms() async {
