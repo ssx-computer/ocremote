@@ -11,6 +11,7 @@ struct FormOverlay: View {
                 Color.black.opacity(0.18)
                     .ignoresSafeArea()
                 FormSheet(form: form)
+                    .id(form.id) // 轮询刷新同一表单时保留已填答案
                     .transition(.scale.combined(with: .opacity))
             }
             .zIndex(1000)
