@@ -172,7 +172,7 @@ struct NewSessionSheet: View {
                     Text("将使用默认 agent（build）与默认模型，进入会话后可切换。")
                 }
 
-                Section("工作区") {
+                Section(header: Text("工作区"), footer: Text("opencode 将在这个目录中读写文件、执行命令。")) {
                     Button {
                         showWorkspacePicker = true
                     } label: {
@@ -194,8 +194,6 @@ struct NewSessionSheet: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                } footer: {
-                    Text("opencode 将在这个目录中读写文件、执行命令。")
                 }
 
                 if let error {
