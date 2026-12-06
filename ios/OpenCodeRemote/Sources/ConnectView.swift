@@ -14,7 +14,7 @@ struct ConnectView: View {
     @State private var error: String?
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             List {
                 if browser.isSearching && browser.servers.isEmpty {
                     HStack {
@@ -65,13 +65,11 @@ struct ConnectView: View {
             .onDisappear { browser.stop() }
             .sheet(item: $pairTarget) { server in
                 PairSheet(host: server.host, port: server.port, serverName: server.name)
-                    .presentationDetents([.medium])
             }
             .sheet(isPresented: $manualSheet) {
-                NavigationStack {
+                NavigationView {
                     ManualConnectForm()
                 }
-                .presentationDetents([.medium])
             }
         }
     }
@@ -118,8 +116,8 @@ struct PairSheet: View {
                     .multilineTextAlignment(.center)
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 180)
-                    .onChange(of: code) { _, new in
-                        if new.count > 6 { code = String(new.prefix(6)) }
+                    .onChange(of: code) { _ in
+                        if code.count > 6 { code = String(code.prefix(6)) }
                     }
             }
 
