@@ -1,14 +1,19 @@
 import SwiftUI
 
-// MARK: - question 工具的表单弹层（支持 string / multiselect / boolean / number）
+// MARK: - question 工具的表单弹层（实时事件 + 轮询共同驱动）
 
 struct FormOverlay: View {
     @EnvironmentObject var app: AppState
 
     var body: some View {
         if let form = app.activeForms.first {
-            FormSheet(form: form)
-                .transition(.scale.combined(with: .opacity))
+            ZStack {
+                Color.black.opacity(0.18)
+                    .ignoresSafeArea()
+                FormSheet(form: form)
+                    .transition(.scale.combined(with: .opacity))
+            }
+            .zIndex(1000)
         }
     }
 }
@@ -20,10 +25,14 @@ struct FormSheet: View {
     @State private var answers: [String: Any] = [:]
     @State private var showCancelConfirm = false
 
+    private var isSubmitting: Bool {
+        app.submittingForms.contains(form.id)
+    }
+
     private var allRequiredAnswered: Bool {
         form.fields.filter { $0.required == true }.allSatisfy { field in
             guard let v = answers[field.key] else { return false }
-            if let s = v as? String { return !s.isEmpty }
+            if let s = v as? String { return !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             if let arr = v as? [String] { return !arr.isEmpty }
             return true
         }
@@ -31,27 +40,32 @@ struct FormSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // 标题栏
-            HStack {
+            HStack(spacing: 10) {
                 Image(systemName: "questionmark.bubble.fill")
                     .foregroundStyle(.tint)
-                Text(form.title)
-                    .font(.headline)
-                    .lineLimit(2)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(form.title == "Questions" ? "opencode 想问你" : form.title)
+                        .font(.headline)
+                    Text("回答后 AI 会继续执行")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button {
                     showCancelConfirm = true
                 } label: {
                     Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
                         .foregroundStyle(.secondary)
                 }
+                .disabled(isSubmitting)
             }
             .padding(16)
 
             Divider()
 
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 20) {
                     ForEach(form.fields) { field in
                         FormFieldView(field: field, value: Binding(
                             get: { answers[field.key] },
@@ -61,7 +75,16 @@ struct FormSheet: View {
                 }
                 .padding(16)
             }
-            .frame(maxHeight: 340)
+            .frame(maxHeight: 400)
+
+            if let error = app.formError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+            }
 
             Divider()
 
@@ -70,26 +93,32 @@ struct FormSheet: View {
                     showCancelConfirm = true
                 }
                 .buttonStyle(.bordered)
+                .disabled(isSubmitting)
 
-                Button("提交") {
+                Button {
                     app.replyForm(form, answers: answers)
+                } label: {
+                    HStack {
+                        if isSubmitting { ProgressView().scaleEffect(0.8) }
+                        Text(isSubmitting ? "提交中…" : "提交回答")
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(!allRequiredAnswered)
+                .disabled(!allRequiredAnswered || isSubmitting)
             }
             .padding(16)
         }
-        .frame(maxWidth: 420)
+        .frame(maxWidth: 430)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .shadow(radius: 24)
         .padding(24)
-        .confirmationDialog("取消这个问题？opencode 会继续其他工作。", isPresented: $showCancelConfirm, titleVisibility: .visible) {
-            Button("取消表单", role: .destructive) {
-                app.activeForms.removeAll { $0.id == form.id }
+        .confirmationDialog("取消这个问题？AI 会停止本次提问。", isPresented: $showCancelConfirm, titleVisibility: .visible) {
+            Button("取消问题", role: .destructive) {
+                app.cancelForm(form)
             }
         }
         .onAppear {
-            // 填充默认值
             for field in form.fields {
                 if let def = field.`default` {
                     answers[field.key] = jsonValue(def)
@@ -118,88 +147,168 @@ struct FormSheet: View {
 struct FormFieldView: View {
     let field: FormField
     @Binding var value: Any?
+    @State private var customText = ""
+
+    private var options: [FormOption] { field.options ?? [] }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(field.title ?? field.key)
-                    .font(.subheadline.weight(.semibold))
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                if let title = field.title, !title.isEmpty {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                }
                 if field.required == true {
                     Text("*").foregroundStyle(.red)
                 }
             }
-            if let desc = field.description {
+            if let desc = field.description, !desc.isEmpty {
                 Text(desc)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.callout)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             switch field.type {
             case "multiselect":
-                let opts = field.options ?? []
-                ForEach(opts) { opt in
-                    let selected = (value as? [String] ?? []).contains(opt.value)
-                    Button {
-                        var arr = value as? [String] ?? []
-                        if selected {
-                            arr.removeAll { $0 == opt.value }
-                        } else {
-                            arr.append(opt.value)
-                        }
-                        value = arr
-                    } label: {
-                        HStack {
-                            Image(systemName: selected ? "checkmark.square.fill" : "square")
-                                .foregroundStyle(selected ? Color.accentColor : .secondary)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(opt.label)
-                                    .foregroundStyle(.primary)
-                                if let d = opt.description {
-                                    Text(d).font(.caption2).foregroundStyle(.secondary)
-                                }
-                            }
-                            Spacer()
-                        }
-                    }
-                    .buttonStyle(.plain)
+                ForEach(options) { opt in
+                    optionButton(opt, multiple: true)
+                }
+                if field.custom == true {
+                    customMultiselectInput
                 }
 
             case "boolean":
-                Toggle("", isOn: Binding(
+                Toggle(field.title ?? field.key, isOn: Binding(
                     get: { value as? Bool ?? false },
                     set: { value = $0 }
                 ))
 
             case "integer", "number":
-                TextField("输入数字", text: Binding(
+                TextField(field.placeholder ?? "输入数字", text: Binding(
                     get: {
                         if let n = value as? Int { return String(n) }
                         if let d = value as? Double { return String(d) }
                         return ""
                     },
-                    set: { value = field.type == "integer" ? (Int($0) as Any) : (Double($0) as Any) }
+                    set: { text in
+                        if field.type == "integer" {
+                            value = Int(text)
+                        } else {
+                            value = Double(text)
+                        }
+                    }
                 ))
                 .keyboardType(field.type == "integer" ? .numberPad : .decimalPad)
                 .textFieldStyle(.roundedBorder)
 
             default: // string
-                if let opts = field.options, !opts.isEmpty {
-                    // 有选项的 string → 分段选择
-                    Picker(field.title ?? field.key, selection: Binding(
-                        get: { value as? String ?? "" },
-                        set: { value = $0 }
-                    )) {
-                        Text("请选择").tag("")
-                        ForEach(opts) { Text($0.label).tag($0.value) }
+                if !options.isEmpty {
+                    ForEach(options) { opt in
+                        optionButton(opt, multiple: false)
                     }
-                    .pickerStyle(.menu)
+                    if field.custom == true {
+                        customSingleInput
+                    }
                 } else {
-                    TextField(field.description ?? "输入回答", text: Binding(
+                    TextField(field.placeholder ?? "输入回答", text: Binding(
                         get: { value as? String ?? "" },
                         set: { value = $0 }
                     ))
                     .textFieldStyle(.roundedBorder)
                 }
+            }
+        }
+    }
+
+    private func optionButton(_ opt: FormOption, multiple: Bool) -> some View {
+        let selected: Bool = {
+            if multiple { return (value as? [String] ?? []).contains(opt.value) }
+            return value as? String == opt.value
+        }()
+        return Button {
+            if multiple {
+                var arr = value as? [String] ?? []
+                if selected { arr.removeAll { $0 == opt.value } } else { arr.append(opt.value) }
+                value = arr
+            } else {
+                value = opt.value
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: selected ? (multiple ? "checkmark.square.fill" : "largecircle.fill.circle") : (multiple ? "square" : "circle"))
+                    .foregroundStyle(selected ? Color.accentColor : .secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(opt.label)
+                        .foregroundStyle(.primary)
+                    if let d = opt.description, !d.isEmpty {
+                        Text(d)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+            }
+            .padding(10)
+            .background(selected ? Color.accentColor.opacity(0.10) : Color(.tertiarySystemFill).opacity(0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var customSingleInput: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "pencil.line")
+                .foregroundStyle(.secondary)
+            TextField(field.placeholder ?? "自己输入回答…", text: Binding(
+                get: { customText },
+                set: { text in
+                    customText = text
+                    value = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+                }
+            ))
+        }
+        .padding(10)
+        .background(Color(.tertiarySystemFill).opacity(0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .onAppear {
+            if let current = value as? String, !options.contains(where: { $0.value == current }) {
+                customText = current
+            }
+        }
+    }
+
+    private var customMultiselectInput: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                TextField(field.placeholder ?? "添加自己的回答…", text: $customText)
+                    .textFieldStyle(.roundedBorder)
+                Button("添加") {
+                    let text = customText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !text.isEmpty else { return }
+                    var arr = value as? [String] ?? []
+                    if !arr.contains(text) { arr.append(text) }
+                    value = arr
+                    customText = ""
+                }
+                .disabled(customText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            let customValues = (value as? [String] ?? []).filter { item in
+                !options.contains(where: { $0.value == item })
+            }
+            ForEach(customValues, id: \.self) { item in
+                HStack {
+                    Text(item)
+                    Spacer()
+                    Button {
+                        var arr = value as? [String] ?? []
+                        arr.removeAll { $0 == item }
+                        value = arr
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                }
+                .font(.caption)
+                .padding(.horizontal, 8)
             }
         }
     }
