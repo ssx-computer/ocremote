@@ -18,8 +18,12 @@
 
 ## 〇、IPA 已编译完成 ✅
 
-`ipa-download/OpenCodeRemote.ipa` 就是编译好的安装包（ad-hoc 签名，404 KB，**支持 iOS 15.0 及以上**，带自定义 App 图标）。
-也可从 GitHub Actions 下载：<https://github.com/ssx-computer/ocremote/actions/runs/47605358480>
+`ipa-download/OpenCodeRemote.ipa` 就是编译好的安装包（ad-hoc 签名，**支持 iOS 15.0 及以上**，带自定义 App 图标）。
+也可从 GitHub Actions 下载：<https://github.com/ssx-computer/ocremote/actions/runs/47606877491>
+
+**v1.2 修复**：
+- ✅ `question` 工具改为监听 `form.created/replied/cancelled` 实时事件，并保留轮询兜底；支持选项与自定义回答，提交失败保留问题并显示错误，取消会真正通知 opencode
+- ✅ Markdown 原生块级渲染：标题、段落、无序/有序列表、引用、代码块（可复制）、分割线、表格，以及粗体/斜体/行内代码/链接
 
 **v1.1 新增**：
 - ✅ 支持 opencode 的 `question` 工具（弹窗表单问答，支持单选/多选/文本/布尔/数字）
