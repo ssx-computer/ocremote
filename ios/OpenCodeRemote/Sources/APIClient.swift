@@ -161,6 +161,10 @@ actor APIClient {
         try await runVoid("POST", "api/session/\(sessionID)/form/\(formID)/reply", body: body)
     }
 
+    func cancelForm(sessionID: String, formID: String) async throws {
+        try await runVoid("DELETE", "api/session/\(sessionID)/form/\(formID)")
+    }
+
     // MARK: 上下文
 
     func context(sessionID: String) async throws -> [OCMessage] {
